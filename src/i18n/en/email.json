@@ -1,0 +1,31 @@
+{
+  "subject": {
+    "confirmEmail": "Confirm your email",
+    "twoStepVerification": "Two-step verification",
+    "forgotPassword": "Reset your password",
+    "newUserRegistered": "New user registered"
+  },
+  "otp": {
+    "yourCode": "Your verification code is:",
+    "expiresIn": {
+      "one": "This code expires in {minutes} minute.",
+      "other": "This code expires in {minutes} minutes."
+    },
+    "disclaimer": "If you didn't request this code, you can safely ignore this email."
+  },
+  "newUser": {
+    "body": "A new user has just created an account.",
+    "username": "Username",
+    "email": "Email",
+    "provider": "Provider",
+    "joinedAt": "Joined at"
+  },
+  "stayInTouch": "Stay in touch",
+  "errors": {
+    "missingRecipient": "Email recipient is missing",
+    "missingContent": "Email content is missing",
+    "otpAttemptsExceeded": "Too many incorrect attempts. Please request a new code",
+    "otpStillValid": "A verification code was already sent and is still valid",
+    "otpLimitReached": "You requested too many codes. Please try again later"
+  }
+}

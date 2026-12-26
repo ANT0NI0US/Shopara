@@ -1,0 +1,13 @@
+{
+  "success": {
+    "profileRetrieved": "Profile retrieved successfully",
+    "languageUpdated": "Language updated successfully",
+    "profileUpdated": "Profile updated successfully",
+    "profileImageUpdated": "Profile image updated successfully",
+    "profileImageDeleted": "Profile image deleted successfully"
+  },
+  "errors": {
+    "userNotFound": "User not found",
+    "languageAlreadySet": "This language is already selected"
+  }
+}

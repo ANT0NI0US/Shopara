@@ -1,0 +1,11 @@
+{
+  "success": {
+    "fileLinkCreated": "تم إنشاء رابط الملف بنجاح"
+  },
+  "errors": {
+    "missingFilePath": "مسار الملف مطلوب",
+    "fetchFailed": "تعذّر جلب الملف",
+    "uploadFailed": "فشل رفع الملف",
+    "invalidFileType": "نوع الملف غير مسموح به"
+  }
+}

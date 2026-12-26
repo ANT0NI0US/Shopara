@@ -1,0 +1,13 @@
+{
+  "email": "البريد الإلكتروني غير صالح",
+  "weakPassword": "كلمة المرور ضعيفة",
+  "otp": "يجب أن يتكون الكود من 6 أرقام",
+  "fullName": "من فضلك اكتب الاسم الأول والأخير",
+  "passwordMismatch": "كلمتا المرور غير متطابقتين",
+  "isString": "يجب أن يكون {property} نصًا",
+  "isPhoneNumber": "رقم الهاتف غير صالح",
+  "isDate": "يجب أن يكون {property} تاريخًا صحيحًا",
+  "isIn": "قيمة {property} غير صالحة",
+  "isJwt": "توكن غير صالح",
+  "isLength": "يجب أن يكون طول {property} بين {constraint1} و{constraint2} حرفًا"
+}

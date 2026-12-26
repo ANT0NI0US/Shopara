@@ -1,0 +1,12 @@
+import { Injectable } from "@nestjs/common";
+import { InjectModel } from "@nestjs/mongoose";
+import { Model } from "mongoose";
+import { User } from "../../model/user.model.js";
+import { IUser } from "../interface/user.interface.js";
+import { DatabaseRepository } from "./base.repository.js";
+
+export class UserRepository extends DatabaseRepository<IUser> {
+  constructor(@InjectModel(User.name) protected override readonly model: Model<IUser>) {
+    super(model);
+  }
+}

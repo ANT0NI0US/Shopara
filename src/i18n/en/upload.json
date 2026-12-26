@@ -1,0 +1,11 @@
+{
+  "success": {
+    "fileLinkCreated": "File link created successfully"
+  },
+  "errors": {
+    "missingFilePath": "File path is required",
+    "fetchFailed": "Could not fetch the file",
+    "uploadFailed": "File upload failed",
+    "invalidFileType": "Invalid file type"
+  }
+}

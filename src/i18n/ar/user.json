@@ -1,0 +1,13 @@
+{
+  "success": {
+    "profileRetrieved": "تم جلب الملف الشخصي بنجاح",
+    "languageUpdated": "تم تغيير اللغة بنجاح",
+    "profileUpdated": "تم تحديث الملف الشخصي بنجاح",
+    "profileImageUpdated": "تم تحديث الصورة الشخصية بنجاح",
+    "profileImageDeleted": "تم حذف الصورة الشخصية بنجاح"
+  },
+  "errors": {
+    "userNotFound": "المستخدم غير موجود",
+    "languageAlreadySet": "هذه اللغة مختارة بالفعل"
+  }
+}

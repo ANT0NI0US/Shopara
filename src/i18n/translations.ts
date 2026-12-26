@@ -1,0 +1,19 @@
+import type auth from "./en/auth.json";
+import type email from "./en/email.json";
+import type upload from "./en/upload.json";
+import type user from "./en/user.json";
+import type validation from "./en/validation.json";
+
+export interface Translations {
+  auth: typeof auth;
+  email: typeof email;
+  upload: typeof upload;
+  user: typeof user;
+  validation: typeof validation;
+}
+
+declare module "@nestjs/i18n" {
+  interface I18nTypes {
+    translations: Translations;
+  }
+}

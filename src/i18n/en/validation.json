@@ -1,0 +1,13 @@
+{
+  "email": "Invalid email address",
+  "weakPassword": "Password is too weak",
+  "otp": "Code must be 6 digits",
+  "fullName": "Please enter your first and last name",
+  "passwordMismatch": "Passwords do not match",
+  "isString": "{property} must be text",
+  "isPhoneNumber": "Invalid phone number",
+  "isDate": "{property} must be a valid date",
+  "isIn": "{property} has an invalid value",
+  "isJwt": "Invalid token",
+  "isLength": "{property} must be between {constraint1} and {constraint2} characters"
+}
