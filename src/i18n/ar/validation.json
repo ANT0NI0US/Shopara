@@ -11,7 +11,8 @@
   "isJwt": "توكن غير صالح",
   "isLength": "يجب أن يكون طول {property} بين {constraint1} و{constraint2} حرفًا",
   "invalidId": {
-    "brand": "معرّف العلامة التجارية غير صالح"
+    "brand": "معرّف العلامة التجارية غير صالح",
+    "category": "معرّف القسم غير صالح"
   },
   "isInt": "يجب أن يكون {property} رقمًا صحيحًا",
   "min": "يجب ألا يقل {property} عن {constraint1}",

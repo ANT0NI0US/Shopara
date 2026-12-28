@@ -1,0 +1,17 @@
+{
+  "success": {
+    "created": "Category created successfully",
+    "updated": "Category updated successfully",
+    "listed": "Categories retrieved successfully",
+    "retrieved": "Category retrieved successfully",
+    "archived": "Category archived successfully",
+    "restored": "Category restored successfully",
+    "deleted": "Category deleted permanently"
+  },
+  "errors": {
+    "duplicated": "A category with this name already exists",
+    "notFound": "Category not found",
+    "updateFailed": "Category could not be updated",
+    "brandsNotFound": "One or more brands were not found"
+  }
+}

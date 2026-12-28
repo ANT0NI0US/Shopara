@@ -1,7 +1,8 @@
 import { applyDecorators } from "@nestjs/common";
 import { i18nValidationMessage } from "@nestjs/i18n";
-import { Type } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
+  IsArray,
   IsDate,
   IsEmail,
   IsIn,
@@ -15,11 +16,11 @@ import {
   Max,
   Min,
 } from "class-validator";
+import { PAGINATION } from "./constants/pagination.constants.js";
 import { LanguageEnum } from "./enum/language.enum.js";
 import { GenderEnum } from "./enum/user.enum.js";
-import { PAGINATION } from "./constants/pagination.constants.js";
 
-export type IdEntity = "brand";
+export type IdEntity = "brand" | "category";
 
 export const IsEmailField = () =>
   applyDecorators(
@@ -82,4 +83,19 @@ export const IsLimit = () =>
     IsOptional(),
     Min(PAGINATION.LIMIT_MIN),
     Max(PAGINATION.LIMIT_MAX),
+  );
+
+export const ToUniqueArray = () =>
+  Transform(({ value }) =>
+    value === undefined
+      ? value
+      : [...new Set(Array.isArray(value) ? value : [value])],
+  );
+
+export const IsIdArrayField = (entity: IdEntity) =>
+  applyDecorators(
+    ToUniqueArray(),
+    IsIdField(entity, { each: true }),
+    IsOptional(),
+    IsArray(),
   );
