@@ -19,8 +19,8 @@ import { type TokenPayloadType } from "../../common/types/jwtPayload.types.js";
 import { getIssuer } from "../../common/utils/issuer.js";
 import { type HUser } from "../../model/user.model.js";
 import { AuthService } from "./auth.service.js";
-import * as dto from "./dto/auth.dto.js";
-import type * as entities from "./entities/auth.entities.js";
+import * as dto from "./auth.dto.js";
+import type * as entities from "./auth.entities.js";
 
 @Controller("auth")
 export class AuthController {
@@ -41,7 +41,10 @@ export class AuthController {
 
     return {
       status,
-      message: status == 200 ? this._i18n.t("auth.success.gmailLogin") : this._i18n.t("auth.success.gmailSignup"),
+      message:
+        status == 200
+          ? this._i18n.t("auth.success.gmailLogin")
+          : this._i18n.t("auth.success.gmailSignup"),
       data: tokens,
     };
   }
@@ -54,8 +57,7 @@ export class AuthController {
 
     return {
       status: 201,
-      message:
-        this._i18n.t("auth.success.signup"),
+      message: this._i18n.t("auth.success.signup"),
     };
   }
 
@@ -69,7 +71,10 @@ export class AuthController {
       issuer: getIssuer(req),
     });
 
-    return { message: this._i18n.t("auth.success.emailConfirmed"), data: tokens };
+    return {
+      message: this._i18n.t("auth.success.emailConfirmed"),
+      data: tokens,
+    };
   }
 
   @Patch("resend-confirm-email")
@@ -184,7 +189,10 @@ export class AuthController {
       issuer: getIssuer(req),
     });
 
-    return { message: this._i18n.t("auth.success.tokensRotated"), data: tokens };
+    return {
+      message: this._i18n.t("auth.success.tokensRotated"),
+      data: tokens,
+    };
   }
 
   @UseGuards(AuthenticationGuard)

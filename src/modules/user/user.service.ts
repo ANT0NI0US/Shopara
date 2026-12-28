@@ -9,11 +9,11 @@ import { IUser } from "../../common/interface/user.interface.js";
 import { SecurityService } from "../../common/module/security/security.service.js";
 import { UserRepository } from "../../common/repository/user.repository.js";
 import { CacheService } from "../../common/module/cache/cache.service.js";
-import { CloudService } from "../../common/service/cloud.service.js";
+import { CloudService } from "../../common/module/cloud/cloud.service.js";
 import { TokenService } from "../../common/service/token.service.js";
 import { FileType } from "../../common/types/multer.types.js";
 import { HUser } from "../../model/user.model.js";
-import type * as dto from "./dto/user.dto.js";
+import type * as dto from "./user.dto.js";
 
 @Injectable()
 export class UserService {

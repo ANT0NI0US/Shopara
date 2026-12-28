@@ -10,22 +10,20 @@ import { I18nContext, I18nService } from "@nestjs/i18n";
 import { OAuth2Client, type TokenPayload } from "google-auth-library";
 import { EmailSubjectEnum } from "../../common/enum/email.enum.js";
 import { LogoutEnum } from "../../common/enum/security.enum.js";
-import {
-  AccountStatusEnum,
-  ProviderEnum,
-} from "../../common/enum/user.enum.js";
+import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
+import { ProviderEnum } from "../../common/enum/user.enum.js";
 import { TooManyRequestsException } from "../../common/exceptions/domain.exception.js";
+import { CacheService } from "../../common/module/cache/cache.service.js";
 import { SecurityService } from "../../common/module/security/security.service.js";
 import { UserRepository } from "../../common/repository/user.repository.js";
-import { CacheService } from "../../common/module/cache/cache.service.js";
 import { EmailService } from "../../common/service/email.service.js";
 import { TokenService } from "../../common/service/token.service.js";
 import { TokenPayloadType } from "../../common/types/jwtPayload.types.js";
 import { languageByLocale } from "../../common/utils/language.js";
 import type { Env } from "../../config/env.validation.js";
 import { HUser } from "../../model/user.model.js";
-import type * as dto from "./dto/auth.dto.js";
-import type * as entities from "./entities/auth.entities.js";
+import type * as dto from "./auth.dto.js";
+import type * as entities from "./auth.entities.js";
 
 @Injectable()
 export class AuthService {
@@ -139,7 +137,7 @@ export class AuthService {
         );
       }
 
-      if (existingEmail.status == AccountStatusEnum.ARCHIVE) {
+      if (existingEmail.status == DeleteStatusEnum.ARCHIVE) {
         throw new ForbiddenException(
           this._i18n.t("auth.errors.accountArchived"),
         );
@@ -181,7 +179,7 @@ export class AuthService {
       filter: { email, paranoid: false },
     });
 
-    if (existingEmail?.status == AccountStatusEnum.ARCHIVE) {
+    if (existingEmail?.status == DeleteStatusEnum.ARCHIVE) {
       throw new ForbiddenException(this._i18n.t("auth.errors.accountArchived"));
     }
 
@@ -347,7 +345,7 @@ export class AuthService {
       key: LoginTrialsKey,
     });
 
-    if (account.status == AccountStatusEnum.ARCHIVE) {
+    if (account.status == DeleteStatusEnum.ARCHIVE) {
       throw new ForbiddenException(this._i18n.t("auth.errors.accountArchived"));
     }
 

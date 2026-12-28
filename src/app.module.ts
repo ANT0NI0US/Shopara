@@ -1,4 +1,3 @@
-import { S3Client } from "@aws-sdk/client-s3";
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_PIPE } from "@nestjs/core";
@@ -14,11 +13,12 @@ import { join } from "node:path";
 import { AppController } from "./app.controller.js";
 import { AppService } from "./app.service.js";
 import { SharedAuthModule } from "./common/module/auth/auth.module.js";
+import { CloudModule } from "./common/module/cloud/cloud.module.js";
 import { LanguageHeaderResolver } from "./common/resolvers/language-header.resolver.js";
 import { UserLanguageResolver } from "./common/resolvers/user-language.resolver.js";
-import { CloudService } from "./common/service/cloud.service.js";
 import { envSchema, type Env } from "./config/env.validation.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
+import { BrandModule } from "./modules/brand/brand.module.js";
 import { ProductModule } from "./modules/product/product.module.js";
 import { UserModule } from "./modules/user/user.module.js";
 
@@ -59,15 +59,18 @@ import { UserModule } from "./modules/user/user.module.js";
     AuthModule,
     UserModule,
     ProductModule,
+    BrandModule,
+    CloudModule,
   ],
   controllers: [AppController],
   providers: [
     AppService,
-    CloudService,
-    S3Client,
     {
       provide: APP_PIPE,
-      useValue: new I18nValidationPipe({ whitelist: true }),
+      useValue: new I18nValidationPipe({
+        whitelist: true,
+        stopAtFirstError: true,
+      }),
     },
   ],
 })

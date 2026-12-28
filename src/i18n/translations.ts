@@ -1,4 +1,5 @@
 import type auth from "./en/auth.json";
+import type brand from "./en/brand.json";
 import type email from "./en/email.json";
 import type upload from "./en/upload.json";
 import type user from "./en/user.json";
@@ -6,6 +7,7 @@ import type validation from "./en/validation.json";
 
 export interface Translations {
   auth: typeof auth;
+  brand: typeof brand;
   email: typeof email;
   upload: typeof upload;
   user: typeof user;

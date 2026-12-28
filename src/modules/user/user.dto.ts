@@ -1,12 +1,12 @@
 import { IsOptional, Length } from "class-validator";
-import { LanguageEnum } from "../../../common/enum/language.enum.js";
-import { GenderEnum } from "../../../common/enum/user.enum.js";
+import { LanguageEnum } from "../../common/enum/language.enum.js";
+import { GenderEnum } from "../../common/enum/user.enum.js";
 import {
   IsDOBField,
   IsGenderField,
   IsPhoneNumberField,
   IsPreferredLanguageField,
-} from "../../../common/validation.js";
+} from "../../common/validation.js";
 
 export class UpdateDto {
   @IsOptional()

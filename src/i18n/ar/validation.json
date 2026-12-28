@@ -9,5 +9,11 @@
   "isDate": "يجب أن يكون {property} تاريخًا صحيحًا",
   "isIn": "قيمة {property} غير صالحة",
   "isJwt": "توكن غير صالح",
-  "isLength": "يجب أن يكون طول {property} بين {constraint1} و{constraint2} حرفًا"
+  "isLength": "يجب أن يكون طول {property} بين {constraint1} و{constraint2} حرفًا",
+  "invalidId": {
+    "brand": "معرّف العلامة التجارية غير صالح"
+  },
+  "isInt": "يجب أن يكون {property} رقمًا صحيحًا",
+  "min": "يجب ألا يقل {property} عن {constraint1}",
+  "max": "يجب ألا يزيد {property} عن {constraint1}"
 }

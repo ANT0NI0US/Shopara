@@ -18,14 +18,11 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { I18nService } from "@nestjs/i18n";
 import { randomUUID } from "node:crypto";
-import { Env } from "../../config/env.validation.js";
-import { FileType } from "../types/multer.types.js";
+import { Env } from "../../../config/env.validation.js";
+import { FileType } from "../../types/multer.types.js";
 
 @Injectable()
 export class CloudService {
-  private readonly _AWS_REGION!: string;
-  private readonly _AWS_ACCESS_KEY_ID!: string;
-  private readonly _AWS_ACCESS_SECRET_KEY!: string;
   private readonly _APPLICATION_NAME!: string;
   private readonly _AWS_BUCKET_NAME!: string;
   private readonly _AWS_EXPIRES_IN!: number;
@@ -35,14 +32,6 @@ export class CloudService {
     private readonly _client: S3Client,
     private readonly _i18n: I18nService,
   ) {
-    this._AWS_REGION = this._configService.get("AWS_REGION", { infer: true });
-    this._AWS_ACCESS_KEY_ID = this._configService.get("AWS_ACCESS_KEY_ID", {
-      infer: true,
-    });
-    this._AWS_ACCESS_SECRET_KEY = this._configService.get(
-      "AWS_ACCESS_SECRET_KEY",
-      { infer: true },
-    );
     this._APPLICATION_NAME = this._configService.get("APPLICATION_NAME", {
       infer: true,
     });
@@ -51,13 +40,6 @@ export class CloudService {
     });
     this._AWS_EXPIRES_IN = this._configService.get("AWS_EXPIRES_IN", {
       infer: true,
-    });
-    this._client = new S3Client({
-      region: this._AWS_REGION,
-      credentials: {
-        accessKeyId: this._AWS_ACCESS_KEY_ID,
-        secretAccessKey: this._AWS_ACCESS_SECRET_KEY,
-      },
     });
   }
 

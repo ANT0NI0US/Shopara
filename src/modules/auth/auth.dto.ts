@@ -1,9 +1,8 @@
 import { i18nValidationMessage } from "@nestjs/i18n";
-import { Type } from "class-transformer";
-import { IsDate, IsIn, IsJWT, IsPhoneNumber, Matches } from "class-validator";
-import { IsMatch } from "../../../common/decorator/match.decorator.js";
-import { LogoutEnum } from "../../../common/enum/security.enum.js";
-import { GenderEnum } from "../../../common/enum/user.enum.js";
+import { IsIn, IsJWT, Matches } from "class-validator";
+import { IsMatch } from "../../common/decorator/match.decorator.js";
+import { LogoutEnum } from "../../common/enum/security.enum.js";
+import { GenderEnum } from "../../common/enum/user.enum.js";
 import {
   IsDOBField,
   IsEmailField,
@@ -12,7 +11,7 @@ import {
   IsOtpField,
   IsPasswordField,
   IsPhoneNumberField,
-} from "../../../common/validation.js";
+} from "../../common/validation.js";
 
 export class ConfirmTwoStepVerificationDto {
   @IsOtpField()

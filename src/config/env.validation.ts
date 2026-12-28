@@ -69,10 +69,6 @@ export const envSchema = z.object({
   // LOGIN
   MAX_INCORRECT_PASSWORD_ATTEMPTS: positiveInt(5),
 
-  // PAGINATION
-  PAGINATION_LIMIT: positiveInt(5),
-  PAGE: positiveInt(1),
-
   // CACHING
   USER_PROFILE_CACHE_TTL: positiveInt(86400),
 

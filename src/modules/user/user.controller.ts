@@ -26,7 +26,7 @@ import {
   fileValidation,
 } from "../../common/utils/multer/multer.js";
 import { type HUser } from "../../model/user.model.js";
-import * as dto from "./dto/user.dto.js";
+import * as dto from "./user.dto.js";
 import { UserService } from "./user.service.js";
 
 @UseGuards(AuthenticationGuard)

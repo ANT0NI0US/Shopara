@@ -9,8 +9,8 @@ import {
 } from "@nestjs/mongoose";
 import mongoose, { HydratedDocument, Types } from "mongoose";
 import { LanguageEnum } from "../common/enum/language.enum.js";
+import { DeleteStatusEnum } from "../common/enum/status.enum.js";
 import {
-  AccountStatusEnum,
   GenderEnum,
   ProviderEnum,
   RoleEnum,
@@ -118,10 +118,10 @@ export class User implements IUser {
 
   @Prop({
     type: Number,
-    enum: AccountStatusEnum,
-    default: AccountStatusEnum.ACTIVE,
+    enum: DeleteStatusEnum,
+    default: DeleteStatusEnum.ACTIVE,
   })
-  status: AccountStatusEnum;
+  status: DeleteStatusEnum;
 
   @Prop({ type: Date })
   changeStatusAt?: Date | undefined;
@@ -149,8 +149,6 @@ export const UserModel = MongooseModule.forFeatureAsync([
     name: User.name,
     imports: [SecurityModule],
     useFactory: (securityService: SecurityService) => {
-      const schema = userSchema;
-
       // make sure that there is no password when the provider is not a ProviderEnum.SYSTEM
       userSchema.pre("validate", function () {
         if (this.provider != ProviderEnum.SYSTEM && this.password) {
@@ -198,7 +196,7 @@ export const UserModel = MongooseModule.forFeatureAsync([
         if (query.paranoid != false)
           this.setQuery({
             ...query,
-            status: { $ne: AccountStatusEnum.ARCHIVE },
+            status: { $ne: DeleteStatusEnum.ARCHIVE },
           });
       });
 
@@ -214,22 +212,22 @@ export const UserModel = MongooseModule.forFeatureAsync([
             if (query.paranoid != false)
               this.setQuery({
                 ...query,
-                status: { $ne: AccountStatusEnum.ARCHIVE },
+                status: { $ne: DeleteStatusEnum.ARCHIVE },
               });
             return;
           }
 
           const update = rawUpdate as HUser;
 
-          if (update.status == AccountStatusEnum.ACTIVE) {
+          if (update.status == DeleteStatusEnum.ACTIVE) {
             this.setQuery({
               ...query,
-              status: { $eq: AccountStatusEnum.ARCHIVE },
+              status: { $eq: DeleteStatusEnum.ARCHIVE },
             });
-          } else if (update.status == AccountStatusEnum.ARCHIVE) {
+          } else if (update.status == DeleteStatusEnum.ARCHIVE) {
             this.setQuery({
               ...query,
-              status: { $eq: AccountStatusEnum.ACTIVE },
+              status: { $eq: DeleteStatusEnum.ACTIVE },
             });
           }
 
@@ -238,7 +236,7 @@ export const UserModel = MongooseModule.forFeatureAsync([
           if (!hasStatus && query.paranoid != false)
             this.setQuery({
               ...query,
-              status: { $ne: AccountStatusEnum.ARCHIVE },
+              status: { $ne: DeleteStatusEnum.ARCHIVE },
             });
 
           this.setUpdate({
@@ -257,11 +255,11 @@ export const UserModel = MongooseModule.forFeatureAsync([
           if (!query.force)
             this.setQuery({
               ...query,
-              status: { $eq: AccountStatusEnum.ARCHIVE },
+              status: { $eq: DeleteStatusEnum.ARCHIVE },
             });
         },
       );
-      return schema;
+      return userSchema;
     },
     inject: [SecurityService],
   },

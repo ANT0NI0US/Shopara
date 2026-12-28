@@ -1,0 +1,16 @@
+{
+  "success": {
+    "created": "Brand created successfully",
+    "updated": "Brand updated successfully",
+    "listed": "Brands retrieved successfully",
+    "retrieved": "Brand retrieved successfully",
+    "archived": "Brand archived successfully",
+    "restored": "Brand restored successfully",
+    "deleted": "Brand deleted permanently"
+  },
+  "errors": {
+    "duplicated": "A brand with this name already exists",
+    "notFound": "Brand not found",
+    "updateFailed": "Brand could not be updated"
+  }
+}

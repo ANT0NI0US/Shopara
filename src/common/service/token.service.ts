@@ -5,27 +5,24 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { JwtService } from "@nestjs/jwt";
 import { I18nService } from "@nestjs/i18n";
+import { JwtService } from "@nestjs/jwt";
 import { InjectModel } from "@nestjs/mongoose";
-import jwt, { type Secret, type SignOptions } from "jsonwebtoken";
+import { type Secret, type SignOptions } from "jsonwebtoken";
 import { Model } from "mongoose";
 import { randomUUID } from "node:crypto";
 import { Env } from "../../config/env.validation.js";
 import { HUser, User } from "../../model/user.model.js";
 import { TokenTypeEnum } from "../enum/security.enum.js";
-import {
-  AccountStatusEnum,
-  ProviderEnum,
-  RoleEnum,
-} from "../enum/user.enum.js";
+import { DeleteStatusEnum } from "../enum/status.enum.js";
+import { ProviderEnum, RoleEnum } from "../enum/user.enum.js";
 import { IAuth } from "../interface/auth.interface.js";
+import { CacheService } from "../module/cache/cache.service.js";
 import { SecurityService } from "../module/security/security.service.js";
 import { UserRepository } from "../repository/user.repository.js";
 import { TokenPayloadType } from "../types/jwtPayload.types.js";
 import { IdType } from "../types/system.types.js";
 import { toObjectId } from "../utils/objectId.js";
-import { CacheService } from "../module/cache/cache.service.js";
 
 type signatureType = {
   accessSignature: string;
@@ -240,7 +237,7 @@ export class TokenService {
     }
 
     // archived user → same message as login / basic auth
-    if (user.status == AccountStatusEnum.ARCHIVE) {
+    if (user.status == DeleteStatusEnum.ARCHIVE) {
       throw new ForbiddenException(this._i18n.t("auth.errors.accountArchived"));
     }
 
@@ -363,7 +360,7 @@ export class TokenService {
       );
     }
 
-    if (account.status == AccountStatusEnum.ARCHIVE) {
+    if (account.status == DeleteStatusEnum.ARCHIVE) {
       throw new ForbiddenException(this._i18n.t("auth.errors.accountArchived"));
     }
 

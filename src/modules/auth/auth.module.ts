@@ -7,8 +7,6 @@ import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
 
 @Module({
-  imports: [],
-  exports: [],
   controllers: [AuthController],
   providers: [AuthService, EmailService, OAuth2Client],
 })
