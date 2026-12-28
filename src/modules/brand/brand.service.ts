@@ -11,6 +11,7 @@ import { IBrand } from "../../common/interface/brand.interface.js";
 import { IPaginate } from "../../common/interface/paginate.interface.js";
 import { CloudService } from "../../common/module/cloud/cloud.service.js";
 import { BrandRepository } from "../../common/repository/brand.repository.js";
+import { CategoryRepository } from "../../common/repository/category.repository.js";
 import { FileType } from "../../common/types/multer.types.js";
 import { HBrand } from "../../model/brand.model.js";
 import { HUser } from "../../model/user.model.js";
@@ -22,6 +23,7 @@ const BrandFolderName = "Brands";
 export class BrandService {
   constructor(
     private readonly _brandRepository: BrandRepository,
+    private readonly _categoryRepository: CategoryRepository,
     private readonly _cloudService: CloudService,
     private readonly _i18n: I18nService,
   ) {}
@@ -116,7 +118,7 @@ export class BrandService {
     user,
     file,
   }: {
-    params: dto.UpdateBrandParamDto;
+    params: dto.BrandIdDto;
     body: dto.UpdateBrandDto;
     user: HUser;
     file?: FileType;
@@ -217,18 +219,14 @@ export class BrandService {
     return this._paginateBrands({ filter, query });
   }
 
-  async findOne({
-    params,
-  }: {
-    params: dto.FindOneBrandParamDto;
-  }): Promise<IBrand> {
+  async findOne({ params }: { params: dto.BrandIdDto }): Promise<IBrand> {
     return this._findBrandById({ brandId: params.brandId });
   }
 
   async findOneForAdmin({
     params,
   }: {
-    params: dto.FindOneBrandParamDto;
+    params: dto.BrandIdDto;
   }): Promise<IBrand> {
     return this._findBrandById({
       brandId: params.brandId,
@@ -236,13 +234,7 @@ export class BrandService {
     });
   }
 
-  async freeze({
-    params,
-    user,
-  }: {
-    params: dto.FreezeBrandParamDto;
-    user: HUser;
-  }) {
+  async freeze({ params, user }: { params: dto.BrandIdDto; user: HUser }) {
     const { brandId } = params;
 
     const brand = await this._brandRepository.findOneAndUpdate({
@@ -259,7 +251,7 @@ export class BrandService {
     params,
     user,
   }: {
-    params: dto.RestoreBrandParamDto;
+    params: dto.BrandIdDto;
     user: HUser;
   }): Promise<IBrand> {
     const { brandId } = params;
@@ -280,7 +272,7 @@ export class BrandService {
     return brand.toJSON();
   }
 
-  async hardDelete({ params }: { params: dto.HardDeleteBrandParamDto }) {
+  async hardDelete({ params }: { params: dto.BrandIdDto }) {
     const { brandId } = params;
 
     const brand = await this._brandRepository.findOneAndDelete({
@@ -290,6 +282,11 @@ export class BrandService {
     if (!brand) {
       throw new NotFoundException(this._i18n.t("brand.errors.notFound"));
     }
+
+    await this._categoryRepository.updateMany({
+      filter: { brandsId: brand._id, paranoid: false },
+      update: { $pull: { brandsId: brand._id } },
+    });
 
     await this._cloudService.deleteAsset({ Key: brand.image });
   }

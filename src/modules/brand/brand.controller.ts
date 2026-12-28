@@ -65,7 +65,7 @@ export class BrandController {
   @Auth(RoleEnum.ADMIN)
   @Get("admin/:brandId")
   async findOneForAdmin(
-    @Param() params: dto.FindOneBrandParamDto,
+    @Param() params: dto.BrandIdDto,
   ): Promise<IResponse<IBrand>> {
     const brand = await this._brandService.findOneForAdmin({ params });
 
@@ -82,9 +82,7 @@ export class BrandController {
   }
 
   @Get(":brandId")
-  async findOne(
-    @Param() params: dto.FindOneBrandParamDto,
-  ): Promise<IResponse<IBrand>> {
+  async findOne(@Param() params: dto.BrandIdDto): Promise<IResponse<IBrand>> {
     const brand = await this._brandService.findOne({ params });
 
     return { message: this._i18n.t("brand.success.retrieved"), data: brand };
@@ -97,9 +95,9 @@ export class BrandController {
   @Auth(RoleEnum.ADMIN)
   @Patch(":brandId")
   async update(
-    @Param() params: dto.UpdateBrandParamDto,
+    @Param() params: dto.BrandIdDto,
     @Body() body: dto.UpdateBrandDto,
-    @UploadedFile() file: FileType,
+    @UploadedFile(new ParseFilePipe({ fileIsRequired: false })) file: FileType,
     @User() user: HUser,
   ): Promise<IResponse<IBrand>> {
     const brand = await this._brandService.update({ params, body, user, file });
@@ -110,7 +108,7 @@ export class BrandController {
   @Auth(RoleEnum.ADMIN)
   @Patch(":brandId/freeze")
   async freeze(
-    @Param() params: dto.FreezeBrandParamDto,
+    @Param() params: dto.BrandIdDto,
     @User() user: HUser,
   ): Promise<IResponse> {
     await this._brandService.freeze({ params, user });
@@ -120,7 +118,7 @@ export class BrandController {
   @Auth(RoleEnum.ADMIN)
   @Patch(":brandId/restore")
   async restore(
-    @Param() params: dto.RestoreBrandParamDto,
+    @Param() params: dto.BrandIdDto,
     @User() user: HUser,
   ): Promise<IResponse<IBrand>> {
     const brand = await this._brandService.restore({ params, user });
@@ -131,7 +129,7 @@ export class BrandController {
   @Auth(RoleEnum.ADMIN)
   @Delete(":brandId/hard-delete")
   async hardDelete(
-    @Param() params: dto.HardDeleteBrandParamDto,
+    @Param() params: dto.BrandIdDto,
   ): Promise<IResponse<IBrand>> {
     await this._brandService.hardDelete({ params });
 

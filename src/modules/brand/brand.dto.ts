@@ -1,10 +1,15 @@
 import { PartialType } from "@nestjs/mapped-types";
 import { Type } from "class-transformer";
 import { IsIn, IsOptional, IsString, Length } from "class-validator";
+import { PAGINATION } from "../../common/constants/pagination.constants.js";
 import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
 import { IBrand } from "../../common/interface/brand.interface.js";
 import { IsIdField, IsLimit, IsPage } from "../../common/validation.js";
-import { PAGINATION } from "../../common/constants/pagination.constants.js";
+
+export class BrandIdDto {
+  @IsIdField("brand")
+  brandId: string;
+}
 
 export class CreateBrandDto implements Partial<IBrand> {
   @Length(2, 50)
@@ -13,11 +18,6 @@ export class CreateBrandDto implements Partial<IBrand> {
 }
 
 export class UpdateBrandDto extends PartialType(CreateBrandDto) {}
-
-export class UpdateBrandParamDto {
-  @IsIdField("brand")
-  brandId: string;
-}
 
 export class FindAllBrandQueryDto {
   @IsPage()
@@ -37,11 +37,3 @@ export class AdminFindAllBrandQueryDto extends FindAllBrandQueryDto {
   @IsIn([DeleteStatusEnum.ACTIVE, DeleteStatusEnum.ARCHIVE])
   status?: DeleteStatusEnum;
 }
-
-export class FindOneBrandParamDto extends UpdateBrandParamDto {}
-
-export class FreezeBrandParamDto extends UpdateBrandParamDto {}
-
-export class RestoreBrandParamDto extends UpdateBrandParamDto {}
-
-export class HardDeleteBrandParamDto extends UpdateBrandParamDto {}
