@@ -7,6 +7,7 @@ import {
 import { I18nService } from "@nestjs/i18n";
 import { QueryFilter } from "mongoose";
 import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
+import { adminStatusFilter, searchFilter } from "../../common/utils/query.js";
 import { IBrand } from "../../common/interface/brand.interface.js";
 import { IPaginate } from "../../common/interface/paginate.interface.js";
 import { CloudService } from "../../common/module/cloud/cloud.service.js";
@@ -37,13 +38,7 @@ export class BrandService {
   }): Promise<IPaginate<IBrand>> {
     const { page, limit, search } = query;
 
-    if (search?.trim()) {
-      const searchRegex = new RegExp(
-        search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        "i",
-      );
-      filter.$or = [{ name: searchRegex }, { slug: searchRegex }];
-    }
+    Object.assign(filter, searchFilter(search, ["name", "slug"]));
 
     const data = await this._brandRepository.paginate({
       filter,
@@ -199,24 +194,10 @@ export class BrandService {
   }: {
     query: dto.AdminFindAllBrandQueryDto;
   }): Promise<IPaginate<IBrand>> {
-    const { status } = query;
-
-    let filter: QueryFilter<IBrand>;
-    switch (status) {
-      case DeleteStatusEnum.ARCHIVE:
-        filter = { paranoid: false, status: DeleteStatusEnum.ARCHIVE };
-        break;
-
-      case DeleteStatusEnum.ACTIVE:
-        filter = { status: DeleteStatusEnum.ACTIVE };
-        break;
-
-      default:
-        filter = { paranoid: false };
-        break;
-    }
-
-    return this._paginateBrands({ filter, query });
+    return this._paginateBrands({
+      filter: adminStatusFilter(query.status),
+      query,
+    });
   }
 
   async findOne({ params }: { params: dto.BrandIdDto }): Promise<IBrand> {

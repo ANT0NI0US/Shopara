@@ -21,7 +21,6 @@ export interface IUser {
   status: DeleteStatusEnum;
   changeStatusAt?: Date;
   preferredLanguage?: LanguageEnum;
-  notifyUsers?: IUser[] | Types.ObjectId[];
   createdAt?: Date;
   updatedAt?: Date;
 }

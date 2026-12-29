@@ -3,7 +3,8 @@ import mongoose, { HydratedDocument, Types } from "mongoose";
 import { DeleteStatusEnum } from "../common/enum/status.enum.js";
 import { IBrand } from "../common/interface/brand.interface.js";
 import { IUser } from "../common/interface/user.interface.js";
-import { generateSlug } from "../common/utils/slug.js";
+import { slugPlugin } from "../common/plugins/slug.plugin.js";
+import { softDeletePlugin } from "../common/plugins/soft-delete.plugin.js";
 
 @Schema({
   timestamps: true,
@@ -54,80 +55,8 @@ export const BrandModel = MongooseModule.forFeatureAsync([
   {
     name: Brand.name,
     useFactory: () => {
-      brandSchema.pre(["find", "findOne", "countDocuments"], async function () {
-        const query = this.getFilter();
-
-        if (query.paranoid != false) {
-          this.setQuery({
-            ...query,
-            status: { $ne: DeleteStatusEnum.ARCHIVE },
-          });
-        }
-      });
-
-      brandSchema.pre(
-        ["updateOne", "updateMany", "findOneAndUpdate"],
-        async function () {
-          const query = this.getFilter();
-          const rawUpdate = this.getUpdate();
-
-          if (Array.isArray(rawUpdate)) {
-            if (query.paranoid != false)
-              this.setQuery({
-                ...query,
-                status: { $ne: DeleteStatusEnum.ARCHIVE },
-              });
-            return;
-          }
-
-          const update = rawUpdate as HBrand;
-
-          if (update.name) {
-            this.setUpdate({ ...update, slug: generateSlug(update.name) });
-          }
-
-          if (update.status == DeleteStatusEnum.ACTIVE) {
-            this.setQuery({
-              ...query,
-              status: { $eq: DeleteStatusEnum.ARCHIVE },
-            });
-          } else if (update.status == DeleteStatusEnum.ARCHIVE) {
-            this.setQuery({
-              ...query,
-              status: { $eq: DeleteStatusEnum.ACTIVE },
-            });
-          }
-
-          const hasStatus = update.status !== undefined;
-
-          if (!hasStatus && query.paranoid != false) {
-            this.setQuery({
-              ...query,
-              status: { $ne: DeleteStatusEnum.ARCHIVE },
-            });
-          }
-        },
-      );
-
-      brandSchema.pre(
-        ["deleteOne", "deleteMany", "findOneAndDelete"],
-        async function () {
-          const query = this.getFilter();
-
-          if (!query.force) {
-            this.setQuery({
-              ...query,
-              status: { $eq: DeleteStatusEnum.ARCHIVE },
-            });
-          }
-        },
-      );
-
-      brandSchema.pre("save", async function () {
-        if (this.isModified("name")) {
-          this.slug = generateSlug(this.name);
-        }
-      });
+      brandSchema.plugin(softDeletePlugin);
+      brandSchema.plugin(slugPlugin);
 
       return brandSchema;
     },

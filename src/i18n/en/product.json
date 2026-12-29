@@ -1,0 +1,19 @@
+{
+  "success": {
+    "created": "Product created successfully",
+    "updated": "Product updated successfully",
+    "listed": "Products retrieved successfully",
+    "retrieved": "Product retrieved successfully",
+    "archived": "Product archived successfully",
+    "restored": "Product restored successfully",
+    "deleted": "Product deleted permanently"
+  },
+  "errors": {
+    "notFound": "Product not found",
+    "categoryBrandMismatch": "This brand does not belong to the selected category",
+    "salePriceTooLow": "Sale price cannot be lower than the original price",
+    "usersNotFound": "One or more users were not found",
+    "updateFailed": "Product could not be updated",
+    "galleryLimit": "A product can have at most {max} gallery images"
+  }
+}

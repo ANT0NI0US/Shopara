@@ -1,21 +1,506 @@
-import { Injectable } from "@nestjs/common";
-import { CreateProductDto } from "./dto/create-product.dto.js";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { I18nService } from "@nestjs/i18n";
+import { PopulateOptions, QueryFilter, Types } from "mongoose";
+import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
+import { adminStatusFilter, searchFilter } from "../../common/utils/query.js";
+import { IPaginate } from "../../common/interface/paginate.interface.js";
+import { IProduct } from "../../common/interface/product.interface.js";
+import { CloudService } from "../../common/module/cloud/cloud.service.js";
+import { BrandRepository } from "../../common/repository/brand.repository.js";
+import { CategoryRepository } from "../../common/repository/category.repository.js";
+import { ProductRepository } from "../../common/repository/product.repository.js";
+import { UserRepository } from "../../common/repository/user.repository.js";
+import { FileType } from "../../common/types/multer.types.js";
+import { toObjectId } from "../../common/utils/objectId.js";
+import { HProduct } from "../../model/product.model.js";
+import { HUser } from "../../model/user.model.js";
+import {
+  AdminFindAllProductQueryDto,
+  CreateProductDto,
+  FindAllProductQueryDto,
+  ProductIdDto,
+  UpdateProductDto,
+} from "./product.dto.js";
+
+const productPopulate: PopulateOptions[] = [
+  { path: "brandId", select: "name slug image" },
+  { path: "categoryId", select: "name slug image" },
+  { path: "notifyUsers", select: "firstName lastName email phone" },
+];
+
+const productPublicPopulate: PopulateOptions[] = [
+  { path: "brandId", select: "name slug image" },
+  { path: "categoryId", select: "name slug image" },
+];
+
+const ProductFolderName = "Products";
+const GalleryMax = 5;
 
 @Injectable()
 export class ProductService {
-  create(createProductDto: CreateProductDto) {
-    return "This action adds a new product";
+  constructor(
+    private readonly _categoryRepository: CategoryRepository,
+    private readonly _brandRepository: BrandRepository,
+    private readonly _productRepository: ProductRepository,
+    private readonly _userRepository: UserRepository,
+    private readonly _cloudService: CloudService,
+    private readonly _i18n: I18nService,
+  ) {}
+
+  private async _paginateProducts({
+    filter,
+    query,
+    isAdmin = false,
+  }: {
+    filter: QueryFilter<IProduct>;
+    query: FindAllProductQueryDto;
+    isAdmin?: boolean;
+  }): Promise<IPaginate<IProduct>> {
+    const { page, limit, search } = query;
+
+    Object.assign(filter, searchFilter(search, ["name", "slug"]));
+
+    const data = await this._productRepository.paginate({
+      filter,
+      ...(!isAdmin && { projection: { notifyUsers: 0 } }),
+      options: {
+        sort: { createdAt: -1 },
+        populate: isAdmin ? productPopulate : productPublicPopulate,
+      },
+      page,
+      limit,
+    });
+
+    return {
+      ...data,
+      docs: (data.docs as HProduct[]).map((doc) => doc.toJSON()),
+    };
   }
 
-  findAll() {
-    return `This action returns all product`;
+  private async _findProductById({
+    productId,
+    isAdmin = false,
+  }: {
+    productId: string;
+    isAdmin?: boolean;
+  }): Promise<IProduct> {
+    const product = await this._productRepository.findOne({
+      filter: {
+        _id: productId,
+        ...(isAdmin && { paranoid: false }),
+      },
+      ...(!isAdmin && { projection: { notifyUsers: 0 } }),
+      options: {
+        populate: isAdmin ? productPopulate : productPublicPopulate,
+      },
+    });
+
+    if (!product) {
+      throw new NotFoundException(this._i18n.t("product.errors.notFound"));
+    }
+
+    return product.toJSON();
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} product`;
+  private _calcPrice({
+    salePrice,
+    discountPercent,
+  }: {
+    salePrice: number;
+    discountPercent: number;
+  }): number {
+    return Number((salePrice - (discountPercent / 100) * salePrice).toFixed(2));
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} product`;
+  async create({
+    body,
+    user,
+    files,
+  }: {
+    body: CreateProductDto;
+    user: HUser;
+    files: {
+      attachment?: FileType[];
+      gallery?: FileType[];
+    };
+  }): Promise<IProduct> {
+    const {
+      categoryId,
+      brandId,
+      salePrice,
+      discountPercent = 0,
+      description,
+      name,
+      originalPrice,
+      stock = 0,
+    } = body;
+
+    const category = await this._categoryRepository.findOne({
+      filter: { _id: categoryId, brandsId: { $elemMatch: { $eq: brandId } } },
+    });
+
+    if (!category) {
+      throw new NotFoundException(
+        this._i18n.t("product.errors.categoryBrandMismatch"),
+      );
+    }
+
+    let finalPrice = this._calcPrice({ salePrice, discountPercent });
+
+    finalPrice = finalPrice < 1 ? 1 : finalPrice;
+
+    const productId = new Types.ObjectId();
+
+    let image!: string;
+    if (files.attachment?.length) {
+      image = await this._cloudService.uploadAssetWithSize({
+        file: files.attachment[0],
+        path: `${ProductFolderName}/${productId}`,
+      });
+    }
+
+    let gallery!: string[];
+    if (files.gallery?.length) {
+      gallery = await this._cloudService.uploadAssetsWithSize({
+        files: files.gallery,
+        path: `${ProductFolderName}/${productId}/gallery`,
+      });
+    }
+
+    let product: HProduct | undefined | null;
+
+    try {
+      product = await this._productRepository.createOne({
+        data: {
+          _id: productId,
+          name,
+          description,
+          brandId,
+          categoryId,
+          discountPercent,
+          salePrice,
+          finalPrice,
+          ...(image ? { image } : {}),
+          ...(gallery?.length > 0 ? { gallery } : {}),
+          originalPrice,
+          stock,
+          createdBy: user._id,
+        },
+      });
+    } catch (error) {
+      await this._cloudService.deleteFileDir({
+        prefix: `${ProductFolderName}/${productId}`,
+      });
+
+      throw error;
+    }
+
+    return product.toJSON();
+  }
+
+  async update({
+    body,
+    params,
+    user,
+    files,
+  }: {
+    body: UpdateProductDto;
+    params: ProductIdDto;
+    user: HUser;
+    files: {
+      attachment?: FileType[];
+      gallery?: FileType[];
+    };
+  }): Promise<IProduct> {
+    let {
+      name,
+      description,
+      stock,
+      discountPercent,
+      salePrice,
+      originalPrice,
+      brandId,
+      categoryId,
+      removeGallery = [],
+      notifyUsers = [],
+      removeNotifyUsers = [],
+      removeImage = false,
+    } = body;
+
+    const { productId } = params;
+
+    const existingProduct = await this._productRepository.findOne({
+      filter: {
+        _id: productId,
+      },
+    });
+
+    if (!existingProduct) {
+      throw new NotFoundException(this._i18n.t("product.errors.notFound"));
+    }
+
+    if (categoryId || brandId) {
+      const category = await this._categoryRepository.findOne({
+        filter: {
+          _id: categoryId ?? (existingProduct.categoryId as Types.ObjectId),
+          brandsId: brandId ?? (existingProduct.brandId as Types.ObjectId),
+        },
+      });
+
+      if (!category) {
+        throw new NotFoundException(
+          this._i18n.t("product.errors.categoryBrandMismatch"),
+        );
+      }
+    }
+
+    discountPercent = discountPercent ?? existingProduct.discountPercent ?? 0;
+    salePrice = salePrice ?? existingProduct.salePrice;
+    originalPrice = originalPrice ?? existingProduct.originalPrice;
+
+    if (salePrice < originalPrice) {
+      throw new BadRequestException(
+        this._i18n.t("product.errors.salePriceTooLow"),
+      );
+    }
+
+    let finalPrice = this._calcPrice({ salePrice, discountPercent });
+
+    finalPrice = finalPrice < 1 ? 1 : finalPrice;
+
+    if (notifyUsers.length) {
+      const count = await this._userRepository.countDocuments({
+        filter: { _id: { $in: notifyUsers } },
+      });
+
+      if (count !== notifyUsers.length) {
+        throw new NotFoundException(
+          this._i18n.t("product.errors.usersNotFound"),
+        );
+      }
+    }
+
+    removeGallery = removeGallery.filter((key) =>
+      existingProduct.gallery?.includes(key),
+    );
+
+    const galleryLength =
+      (existingProduct.gallery?.length ?? 0) -
+      removeGallery.length +
+      (files.gallery?.length ?? 0);
+
+    if (galleryLength > GalleryMax) {
+      throw new BadRequestException(
+        this._i18n.t("product.errors.galleryLimit", {
+          args: { max: GalleryMax },
+        }),
+      );
+    }
+
+    let oldImage: string | undefined;
+    let image!: string | undefined;
+
+    if (files?.attachment?.length) {
+      removeImage = false;
+      oldImage = existingProduct.image;
+
+      image = await this._cloudService.uploadAssetWithSize({
+        path: `${ProductFolderName}/${existingProduct._id}`,
+        file: files.attachment[0],
+      });
+    } else if (removeImage) {
+      oldImage = existingProduct.image;
+    }
+
+    let gallery!: string[] | undefined;
+
+    if (files.gallery?.length) {
+      gallery = await this._cloudService.uploadAssetsWithSize({
+        path: `${ProductFolderName}/${existingProduct._id}/gallery`,
+        files: files.gallery,
+      });
+    }
+
+    const addedUsers = notifyUsers.map((id) => toObjectId({ id }));
+    const removedUsers = removeNotifyUsers.map((id) => toObjectId({ id }));
+
+    let doc: HProduct | undefined | null;
+
+    try {
+      doc = await this._productRepository.findOneAndUpdate({
+        filter: {
+          _id: existingProduct._id,
+        },
+        update: [
+          {
+            $set: {
+              updatedBy: user._id,
+              ...(name && { name }),
+              ...(description && { description }),
+              discountPercent,
+              salePrice,
+              originalPrice,
+              finalPrice,
+              ...(stock !== undefined && { stock }),
+              ...(brandId && { brandId: toObjectId({ id: brandId }) }),
+              ...(categoryId && { categoryId: toObjectId({ id: categoryId }) }),
+              ...(image && { image }),
+              gallery: {
+                $setUnion: [
+                  {
+                    $setDifference: [
+                      { $ifNull: ["$gallery", []] },
+                      removeGallery,
+                    ],
+                  },
+                  gallery ?? [],
+                ],
+              },
+              notifyUsers: {
+                $setUnion: [
+                  {
+                    $setDifference: [
+                      { $ifNull: ["$notifyUsers", []] },
+                      removedUsers,
+                    ],
+                  },
+                  addedUsers,
+                ],
+              },
+            },
+          },
+          ...(removeImage && !image ? [{ $unset: "image" }] : []),
+        ],
+        options: { populate: productPopulate },
+      });
+    } catch (error) {
+      if (image) {
+        await this._cloudService.deleteAsset({ Key: image });
+      }
+
+      if (gallery?.length) {
+        await this._cloudService.deleteAssets({ Keys: gallery });
+      }
+
+      throw error;
+    }
+
+    if (!doc) {
+      if (image) {
+        await this._cloudService.deleteAsset({ Key: image });
+      }
+
+      if (gallery?.length) {
+        await this._cloudService.deleteAssets({ Keys: gallery });
+      }
+
+      throw new BadRequestException(
+        this._i18n.t("product.errors.updateFailed"),
+      );
+    }
+
+    if (oldImage) {
+      await this._cloudService.deleteAsset({ Key: oldImage });
+    }
+
+    if (removeGallery?.length) {
+      await this._cloudService.deleteAssets({ Keys: removeGallery });
+    }
+
+    return doc.toJSON();
+  }
+
+  async findAll({
+    query,
+  }: {
+    query: FindAllProductQueryDto;
+  }): Promise<IPaginate<IProduct>> {
+    return this._paginateProducts({ filter: {}, query });
+  }
+
+  async findAllForAdmin({
+    query,
+  }: {
+    query: AdminFindAllProductQueryDto;
+  }): Promise<IPaginate<IProduct>> {
+    return this._paginateProducts({
+      filter: adminStatusFilter(query.status),
+      query,
+      isAdmin: true,
+    });
+  }
+
+  async findOne({ params }: { params: ProductIdDto }): Promise<IProduct> {
+    return this._findProductById({ productId: params.productId });
+  }
+
+  async findOneForAdmin({
+    params,
+  }: {
+    params: ProductIdDto;
+  }): Promise<IProduct> {
+    return this._findProductById({
+      productId: params.productId,
+      isAdmin: true,
+    });
+  }
+
+  async freeze({ params, user }: { params: ProductIdDto; user: HUser }) {
+    const { productId } = params;
+
+    const product = await this._productRepository.findOneAndUpdate({
+      filter: { _id: productId },
+      update: { status: DeleteStatusEnum.ARCHIVE, updatedBy: user._id },
+    });
+
+    if (!product) {
+      throw new NotFoundException(this._i18n.t("product.errors.notFound"));
+    }
+  }
+
+  async restore({
+    params,
+    user,
+  }: {
+    params: ProductIdDto;
+    user: HUser;
+  }): Promise<IProduct> {
+    const { productId } = params;
+
+    const product = await this._productRepository.findOneAndUpdate({
+      filter: {
+        _id: productId,
+        status: DeleteStatusEnum.ARCHIVE,
+        paranoid: false,
+      },
+      update: { status: DeleteStatusEnum.ACTIVE, updatedBy: user._id },
+      options: { populate: productPopulate },
+    });
+
+    if (!product) {
+      throw new NotFoundException(this._i18n.t("product.errors.notFound"));
+    }
+
+    return product.toJSON();
+  }
+
+  async hardDelete({ params }: { params: ProductIdDto }) {
+    const { productId } = params;
+
+    const product = await this._productRepository.findOneAndDelete({
+      filter: { _id: productId, status: DeleteStatusEnum.ARCHIVE },
+    });
+
+    if (!product) {
+      throw new NotFoundException(this._i18n.t("product.errors.notFound"));
+    }
+
+    await this._cloudService.deleteFileDir({
+      prefix: `${ProductFolderName}/${product._id}`,
+    });
   }
 }

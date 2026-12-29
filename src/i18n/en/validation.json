@@ -12,9 +12,16 @@
   "isLength": "{property} must be between {constraint1} and {constraint2} characters",
   "invalidId": {
     "brand": "Invalid brand id",
-    "category": "Invalid category id"
+    "category": "Invalid category id",
+    "user": "Invalid user id",
+    "product": "Invalid product id"
   },
   "isInt": "{property} must be a whole number",
   "min": "{property} must be at least {constraint1}",
-  "max": "{property} must not be greater than {constraint1}"
+  "max": "{property} must not be greater than {constraint1}",
+  "isNumber": "{property} must be a number",
+  "isPositive": "{property} must be greater than 0",
+  "isArray": "{property} must be a list",
+  "IsGTEWith": "{property} must be greater than or equal to {constraint1}",
+  "isBoolean": "{property} must be true or false"
 }

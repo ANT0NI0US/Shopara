@@ -1,15 +1,11 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { Type } from "class-transformer";
-import { IsIn, IsOptional, IsString, Length } from "class-validator";
-import { PAGINATION } from "../../common/constants/pagination.constants.js";
-import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
-import { ICategory } from "../../common/interface/category.interface.js";
+import { IsString, Length } from "class-validator";
 import {
-  IsIdArrayField,
-  IsIdField,
-  IsLimit,
-  IsPage,
-} from "../../common/validation.js";
+  AdminPaginationQueryDto,
+  PaginationQueryDto,
+} from "../../common/dto/pagination.dto.js";
+import { ICategory } from "../../common/interface/category.interface.js";
+import { IsIdArrayField, IsIdField } from "../../common/validation.js";
 
 export class CategoryIdDto {
   @IsIdField("category")
@@ -30,21 +26,6 @@ export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {
   removeBrandsId?: string[];
 }
 
-export class FindAllCategoryQueryDto {
-  @IsPage()
-  page: number = PAGINATION.PAGE_DEFAULT;
+export class FindAllCategoryQueryDto extends PaginationQueryDto {}
 
-  @IsLimit()
-  limit: number = PAGINATION.LIMIT_DEFAULT;
-
-  @IsOptional()
-  @IsString()
-  search?: string;
-}
-
-export class AdminFindAllCategoryQueryDto extends FindAllCategoryQueryDto {
-  @Type(() => Number)
-  @IsOptional()
-  @IsIn([DeleteStatusEnum.ACTIVE, DeleteStatusEnum.ARCHIVE])
-  status?: DeleteStatusEnum;
-}
+export class AdminFindAllCategoryQueryDto extends AdminPaginationQueryDto {}

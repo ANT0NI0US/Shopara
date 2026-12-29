@@ -20,7 +20,7 @@ import { PAGINATION } from "./constants/pagination.constants.js";
 import { LanguageEnum } from "./enum/language.enum.js";
 import { GenderEnum } from "./enum/user.enum.js";
 
-export type IdEntity = "brand" | "category";
+export type IdEntity = "brand" | "category" | "user" | "product";
 
 export const IsEmailField = () =>
   applyDecorators(
@@ -99,3 +99,11 @@ export const IsIdArrayField = (entity: IdEntity) =>
     IsOptional(),
     IsArray(),
   );
+
+export const ToBoolean = () =>
+  Transform(({ value }) => {
+    if (value == "true") return true;
+    if (value == "false") return false;
+
+    return value;
+  });

@@ -132,12 +132,6 @@ export class User implements IUser {
     default: LanguageEnum.EN,
   })
   preferredLanguage?: LanguageEnum | undefined;
-
-  @Prop({
-    type: [{ type: mongoose.Types.ObjectId, ref: "User" }],
-    default: [],
-  })
-  notifyUsers?: Types.ObjectId[] | IUser[] | undefined;
 }
 
 const userSchema = SchemaFactory.createForClass(User);

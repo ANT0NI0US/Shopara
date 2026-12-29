@@ -17,6 +17,7 @@ import {
   type UpdateWithAggregationPipeline,
   type UpdateWriteOpResult,
 } from "mongoose";
+import { PAGINATION } from "../constants/pagination.constants.js";
 import { IPaginate } from "../interface/paginate.interface.js";
 import { IdType } from "../types/system.types.js";
 
@@ -391,8 +392,8 @@ export abstract class DatabaseRepository<TRawDocType> {
     filter = {},
     options = {},
     projection,
-    page = Number(process.env.PAGE ?? 1),
-    limit = Number(process.env.PAGINATION_LIMIT ?? 5),
+    page = PAGINATION.PAGE_DEFAULT,
+    limit = PAGINATION.LIMIT_DEFAULT,
   }: {
     filter?: QueryFilter<TRawDocType>;
     options?: QueryOptions<TRawDocType> | null;

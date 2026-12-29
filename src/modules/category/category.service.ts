@@ -7,6 +7,7 @@ import {
 import { I18nService } from "@nestjs/i18n";
 import { PopulateOptions, QueryFilter } from "mongoose";
 import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
+import { adminStatusFilter, searchFilter } from "../../common/utils/query.js";
 import { ICategory } from "../../common/interface/category.interface.js";
 import { IPaginate } from "../../common/interface/paginate.interface.js";
 import { CloudService } from "../../common/module/cloud/cloud.service.js";
@@ -42,13 +43,7 @@ export class CategoryService {
   }): Promise<IPaginate<ICategory>> {
     const { page, limit, search } = query;
 
-    if (search?.trim()) {
-      const searchRegex = new RegExp(
-        search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        "i",
-      );
-      filter.$or = [{ name: searchRegex }, { slug: searchRegex }];
-    }
+    Object.assign(filter, searchFilter(search, ["name", "slug"]));
 
     const data = await this._categoryRepository.paginate({
       filter,
@@ -148,7 +143,6 @@ export class CategoryService {
       throw error;
     }
 
-    // outside the try: the category is saved, so a populate error must not delete its image
     await doc.populate(categoryPopulate);
 
     return doc.toJSON();
@@ -238,7 +232,7 @@ export class CategoryService {
       if (image) {
         await this._cloudService.deleteAsset({ Key: image });
       }
-      throw error; // the same error, unchanged: no translation here
+      throw error;
     }
 
     if (!doc) {
@@ -270,24 +264,10 @@ export class CategoryService {
   }: {
     query: dto.AdminFindAllCategoryQueryDto;
   }): Promise<IPaginate<ICategory>> {
-    const { status } = query;
-
-    let filter: QueryFilter<ICategory>;
-    switch (status) {
-      case DeleteStatusEnum.ARCHIVE:
-        filter = { paranoid: false, status: DeleteStatusEnum.ARCHIVE };
-        break;
-
-      case DeleteStatusEnum.ACTIVE:
-        filter = { status: DeleteStatusEnum.ACTIVE };
-        break;
-
-      default:
-        filter = { paranoid: false };
-        break;
-    }
-
-    return this._paginateCategories({ filter, query });
+    return this._paginateCategories({
+      filter: adminStatusFilter(query.status),
+      query,
+    });
   }
 
   async findOne({ params }: { params: dto.CategoryIdDto }): Promise<ICategory> {

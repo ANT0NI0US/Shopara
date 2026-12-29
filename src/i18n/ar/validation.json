@@ -12,9 +12,16 @@
   "isLength": "يجب أن يكون طول {property} بين {constraint1} و{constraint2} حرفًا",
   "invalidId": {
     "brand": "معرّف العلامة التجارية غير صالح",
-    "category": "معرّف القسم غير صالح"
+    "category": "معرّف القسم غير صالح",
+    "user": "معرّف المستخدم غير صالح",
+    "product": "معرّف المنتج غير صالح"
   },
   "isInt": "يجب أن يكون {property} رقمًا صحيحًا",
   "min": "يجب ألا يقل {property} عن {constraint1}",
-  "max": "يجب ألا يزيد {property} عن {constraint1}"
+  "max": "يجب ألا يزيد {property} عن {constraint1}",
+  "isNumber": "يجب أن يكون {property} رقمًا",
+  "isPositive": "يجب أن يكون {property} أكبر من 0",
+  "isArray": "يجب أن يكون {property} قائمة",
+  "IsGTEWith": "يجب أن يكون {property} أكبر من أو يساوي {constraint1}",
+  "isBoolean": "يجب أن تكون قيمة {property} true أو false"
 }

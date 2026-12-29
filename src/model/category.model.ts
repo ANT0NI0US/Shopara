@@ -4,7 +4,8 @@ import { DeleteStatusEnum } from "../common/enum/status.enum.js";
 import { IBrand } from "../common/interface/brand.interface.js";
 import { ICategory } from "../common/interface/category.interface.js";
 import { IUser } from "../common/interface/user.interface.js";
-import { generateSlug } from "../common/utils/slug.js";
+import { slugPlugin } from "../common/plugins/slug.plugin.js";
+import { softDeletePlugin } from "../common/plugins/soft-delete.plugin.js";
 
 @Schema({
   timestamps: true,
@@ -61,97 +62,8 @@ export const CategoryModel = MongooseModule.forFeatureAsync([
   {
     name: Category.name,
     useFactory: () => {
-      categorySchema.pre(
-        ["find", "findOne", "countDocuments"],
-        async function () {
-          const query = this.getFilter();
-
-          if (query.paranoid != false) {
-            this.setQuery({
-              ...query,
-              status: { $ne: DeleteStatusEnum.ARCHIVE },
-            });
-          }
-        },
-      );
-
-      categorySchema.pre(
-        ["updateOne", "updateMany", "findOneAndUpdate"],
-        async function () {
-          const query = this.getFilter();
-          const rawUpdate = this.getUpdate();
-
-          if (Array.isArray(rawUpdate)) {
-            this.setUpdate(
-              rawUpdate.map((stage) =>
-                "$set" in stage && typeof stage.$set?.name === "string"
-                  ? {
-                      ...stage,
-                      $set: {
-                        ...stage.$set,
-                        slug: generateSlug(stage.$set.name),
-                      },
-                    }
-                  : stage,
-              ),
-            );
-
-            if (query.paranoid != false)
-              this.setQuery({
-                ...query,
-                status: { $ne: DeleteStatusEnum.ARCHIVE },
-              });
-            return;
-          }
-
-          const update = rawUpdate as HCategory;
-
-          if (update.name) {
-            this.setUpdate({ ...update, slug: generateSlug(update.name) });
-          }
-
-          if (update.status == DeleteStatusEnum.ACTIVE) {
-            this.setQuery({
-              ...query,
-              status: { $eq: DeleteStatusEnum.ARCHIVE },
-            });
-          } else if (update.status == DeleteStatusEnum.ARCHIVE) {
-            this.setQuery({
-              ...query,
-              status: { $eq: DeleteStatusEnum.ACTIVE },
-            });
-          }
-
-          const hasStatus = update.status !== undefined;
-
-          if (!hasStatus && query.paranoid != false) {
-            this.setQuery({
-              ...query,
-              status: { $ne: DeleteStatusEnum.ARCHIVE },
-            });
-          }
-        },
-      );
-
-      categorySchema.pre(
-        ["deleteOne", "deleteMany", "findOneAndDelete"],
-        async function () {
-          const query = this.getFilter();
-
-          if (!query.force) {
-            this.setQuery({
-              ...query,
-              status: { $eq: DeleteStatusEnum.ARCHIVE },
-            });
-          }
-        },
-      );
-
-      categorySchema.pre("save", async function () {
-        if (this.isModified("name")) {
-          this.slug = generateSlug(this.name);
-        }
-      });
+      categorySchema.plugin(softDeletePlugin);
+      categorySchema.plugin(slugPlugin);
 
       return categorySchema;
     },

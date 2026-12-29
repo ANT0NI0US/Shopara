@@ -1,10 +1,11 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { Type } from "class-transformer";
-import { IsIn, IsOptional, IsString, Length } from "class-validator";
-import { PAGINATION } from "../../common/constants/pagination.constants.js";
-import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
+import { IsString, Length } from "class-validator";
+import {
+  AdminPaginationQueryDto,
+  PaginationQueryDto,
+} from "../../common/dto/pagination.dto.js";
 import { IBrand } from "../../common/interface/brand.interface.js";
-import { IsIdField, IsLimit, IsPage } from "../../common/validation.js";
+import { IsIdField } from "../../common/validation.js";
 
 export class BrandIdDto {
   @IsIdField("brand")
@@ -19,21 +20,6 @@ export class CreateBrandDto implements Partial<IBrand> {
 
 export class UpdateBrandDto extends PartialType(CreateBrandDto) {}
 
-export class FindAllBrandQueryDto {
-  @IsPage()
-  page: number = PAGINATION.PAGE_DEFAULT;
+export class FindAllBrandQueryDto extends PaginationQueryDto {}
 
-  @IsLimit()
-  limit: number = PAGINATION.LIMIT_DEFAULT;
-
-  @IsOptional()
-  @IsString()
-  search?: string;
-}
-
-export class AdminFindAllBrandQueryDto extends FindAllBrandQueryDto {
-  @Type(() => Number)
-  @IsOptional()
-  @IsIn([DeleteStatusEnum.ACTIVE, DeleteStatusEnum.ARCHIVE])
-  status?: DeleteStatusEnum;
-}
+export class AdminFindAllBrandQueryDto extends AdminPaginationQueryDto {}
