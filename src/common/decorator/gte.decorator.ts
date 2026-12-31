@@ -6,7 +6,7 @@ import {
   ValidatorConstraintInterface,
 } from "class-validator";
 
-@ValidatorConstraint({ name: "GTEConstraintName", async: false })
+@ValidatorConstraint({ name: "IsGTEWith", async: false })
 export class GTEConstraint implements ValidatorConstraintInterface {
   // validate(currentValue: string, validationArguments: ValidationArguments) {
   //   return (

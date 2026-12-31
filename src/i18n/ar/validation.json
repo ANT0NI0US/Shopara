@@ -14,7 +14,9 @@
     "brand": "معرّف العلامة التجارية غير صالح",
     "category": "معرّف القسم غير صالح",
     "user": "معرّف المستخدم غير صالح",
-    "product": "معرّف المنتج غير صالح"
+    "product": "معرّف المنتج غير صالح",
+    "cart": "معرّف السلة غير صالح",
+    "coupon": "معرّف الكوبون غير صالح"
   },
   "isInt": "يجب أن يكون {property} رقمًا صحيحًا",
   "min": "يجب ألا يقل {property} عن {constraint1}",
@@ -23,5 +25,7 @@
   "isPositive": "يجب أن يكون {property} أكبر من 0",
   "isArray": "يجب أن يكون {property} قائمة",
   "IsGTEWith": "يجب أن يكون {property} أكبر من أو يساوي {constraint1}",
-  "isBoolean": "يجب أن تكون قيمة {property} true أو false"
+  "isBoolean": "يجب أن تكون قيمة {property} true أو false",
+  "futureDate": "يجب أن يكون {property} تاريخًا في المستقبل",
+  "IsAfter": "يجب أن يكون {property} بعد {constraint1}"
 }

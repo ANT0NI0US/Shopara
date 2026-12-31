@@ -32,7 +32,9 @@ export function slugPlugin(schema: Schema) {
     },
   );
 
-  schema.pre("save", async function () {
+  // "validate" (not "save"): Mongoose validates before pre("save") hooks run,
+  // so the required slug must be set here; this also covers insertMany
+  schema.pre("validate", async function () {
     if (this.isModified("name")) {
       this.set("slug", generateSlug(this.get("name") as string));
     }

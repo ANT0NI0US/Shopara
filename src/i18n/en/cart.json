@@ -1,0 +1,13 @@
+{
+  "success": {
+    "added": "Product added to cart successfully",
+    "retrieved": "Cart retrieved successfully",
+    "itemsRemoved": "Products removed from cart successfully",
+    "cleared": "Cart cleared successfully"
+  },
+  "errors": {
+    "notFound": "Cart not found",
+    "productNotFound": "Product not found",
+    "insufficientStock": "Only {stock} items of this product are available"
+  }
+}

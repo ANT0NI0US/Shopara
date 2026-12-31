@@ -15,12 +15,14 @@ import {
   Matches,
   Max,
   Min,
+  MinDate,
 } from "class-validator";
 import { PAGINATION } from "./constants/pagination.constants.js";
 import { LanguageEnum } from "./enum/language.enum.js";
 import { GenderEnum } from "./enum/user.enum.js";
 
-export type IdEntity = "brand" | "category" | "user" | "product";
+export type IdEntity =
+  "brand" | "category" | "user" | "product" | "cart" | "coupon";
 
 export const IsEmailField = () =>
   applyDecorators(
@@ -53,6 +55,15 @@ export const IsDOBField = () =>
   applyDecorators(
     Type(() => Date),
     IsDate(),
+  );
+
+export const IsFutureDate = () =>
+  applyDecorators(
+    Type(() => Date),
+    IsDate(),
+    MinDate(() => new Date(), {
+      message: i18nValidationMessage("validation.futureDate"),
+    }),
   );
 
 export const IsPhoneNumberField = () => applyDecorators(IsPhoneNumber());

@@ -7,6 +7,9 @@ import { IProduct } from "../common/interface/product.interface.js";
 import { IUser } from "../common/interface/user.interface.js";
 import { slugPlugin } from "../common/plugins/slug.plugin.js";
 import { softDeletePlugin } from "../common/plugins/soft-delete.plugin.js";
+import { Category } from "./category.model.js";
+import { User } from "./user.model.js";
+import { Brand } from "./brand.model.js";
 
 @Schema({
   timestamps: true,
@@ -31,7 +34,7 @@ export class Product implements IProduct {
   @Prop({ type: String, minLength: 10, maxLength: 250, required: true })
   description: string;
 
-  @Prop({ type: String, minLength: 2, maxLength: 60 })
+  @Prop({ type: String, minLength: 2, maxLength: 60, required: true })
   slug: string;
 
   @Prop({ type: String })
@@ -60,22 +63,30 @@ export class Product implements IProduct {
 
   @Prop({
     type: mongoose.Schema.Types.ObjectId,
-    ref: "Category",
+    ref: Category.name,
     required: true,
   })
   categoryId: Types.ObjectId | ICategory;
 
-  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: "Brand", required: true })
+  @Prop({
+    type: mongoose.Schema.Types.ObjectId,
+    ref: Brand.name,
+    required: true,
+  })
   brandId: Types.ObjectId | IBrand;
 
-  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: "User", required: true })
+  @Prop({
+    type: mongoose.Schema.Types.ObjectId,
+    ref: User.name,
+    required: true,
+  })
   createdBy: Types.ObjectId | IUser;
 
-  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: "User" })
+  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: User.name })
   updatedBy?: Types.ObjectId | IUser | undefined;
 
   @Prop({
-    type: [{ type: mongoose.Types.ObjectId, ref: "User" }],
+    type: [{ type: mongoose.Types.ObjectId, ref: User.name }],
     default: [],
   })
   notifyUsers?: Types.ObjectId[] | IUser[] | undefined;

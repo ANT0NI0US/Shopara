@@ -1,132 +1,336 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Shopora
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Shopora is the backend for an e-commerce store, built with NestJS 12, MongoDB and Redis. It covers user accounts and sign-in, a catalog of brands, categories and products, a shopping cart and discount coupons. Images are stored on AWS S3, and every response comes back in English or Arabic.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+> Work in progress. Accounts, the catalog, the cart and coupons are done. Orders and payments are next.
 
-## Description
+## Contents
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- [Tech stack](#tech-stack)
+- [Features](#features)
+- [Getting started](#getting-started)
+- [Environment variables](#environment-variables)
+- [API](#api)
+- [How it works](#how-it-works)
+- [Project structure](#project-structure)
+- [Scripts](#scripts)
 
-## Project setup
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Framework | NestJS 12 (ESM), TypeScript 6 |
+| Database | MongoDB with Mongoose 9 |
+| Cache and sessions | Redis |
+| Validation | class-validator and class-transformer; Zod for environment variables |
+| Auth | JWT access and refresh tokens, Google sign-in (`google-auth-library`), argon2 |
+| Files | AWS S3 (`@aws-sdk/client-s3`, `lib-storage`, presigned URLs), Multer |
+| Email | Nodemailer |
+| Translations | `@nestjs/i18n` (English and Arabic) |
+| Tooling | Vitest, oxlint, Prettier |
+
+## Features
+
+### Accounts and security
+- Sign up with email and password, or with a Google account.
+- Email confirmation with OTP codes. Resends are limited, and repeated wrong codes block the account for a while.
+- Login with optional two-step verification by email code.
+- Forgot password flow: request a code, verify it, then reset.
+- Separate access and refresh tokens, with different signing keys for users and admins.
+- Token rotation, plus logout from the current device or from all devices. Revoked tokens are tracked in Redis by `jti`.
+- Too many wrong passwords lock the login for a while.
+- Passwords are hashed with argon2. Sensitive values can be encrypted with AES.
+- Role-based access: `@Auth(RoleEnum.ADMIN)` puts the authentication and authorization guards on a route.
+
+### User profile
+- Get and update the profile, cached in Redis.
+- Upload and delete the profile image on S3.
+- Set a preferred language, used for responses and emails.
+
+### Catalog (brands, categories, products)
+- Full CRUD for admins, plus public read endpoints.
+- Soft delete: `freeze` archives a document and `restore` brings it back. Archived documents disappear from public endpoints. `hard-delete` only works on archived documents and also removes their files from S3.
+- Admin views list active, archived or all documents.
+- Pagination and search on every list. The search matches the name and the slug, case-insensitive.
+- Slugs are generated from `name` on create and on every kind of update.
+- Brands have one image each. Hard-deleting a brand also removes it from every category.
+- Categories link to many brands. Update adds or removes brands in a single aggregation pipeline (`brandsId` and `removeBrandsId`), and responses populate the brands.
+- Products:
+  - A main image, plus a gallery of up to 5 images.
+  - The brand must belong to the chosen category.
+  - The sale price can't be lower than the original price.
+  - The final price is calculated from the discount.
+  - Update runs as one aggregation pipeline. It can add or remove gallery images, remove the main image, and add or remove `notifyUsers`.
+  - The category and brand pair is only checked again when one of them changes.
+  - Uploaded files are cleaned up if an update fails. Replaced or removed images are deleted from S3 in a single request.
+  - The final price never goes below 1.
+  - `notifyUsers` appears in admin responses only, so public responses never show user emails or phone numbers.
+
+### Cart
+- Each user has one cart, enforced by a unique index on `userId`.
+- Adding a product that is already in the cart changes its quantity. A negative `quantity` lowers it, down to a minimum of 1.
+- Every add checks the product exists and has enough stock. A missing product returns 404; a shortage returns 400 with the available stock in the message.
+- Products are removed with `remove-items`, and `DELETE /cart` clears the whole cart.
+- The cart response populates each product without `notifyUsers`. Archived products come back as `productId: null`.
+
+### Coupons (admin only)
+- A coupon is either a percentage (`type: 0`, up to 100) or a fixed amount (`type: 1`).
+- `startDate` must be in the future and `endDate` must come after it.
+- `maxGlobalUses` caps how many times the coupon can be used in total, and `maxUsesPerUser` caps it per account (1 by default). The per-account limit can't be higher than the total.
+- `usedBy` records every use as `{ userId, orderId, time }`. An update can't lower `maxGlobalUses` below the number of uses already recorded.
+- Updates check the final values, so sending only `endDate` is still compared with the saved `startDate`.
+- Coupons have an image and the same soft delete, slug and search as the catalog.
+
+### Localization
+- Every success message, error message and validation message comes in English and Arabic.
+- The language is chosen from the `accept-language` header (`0` = Arabic, `1` = English), then the user's saved preference, then standard `accept-language` values (`ar`, `en`). Default: English.
+
+## Getting started
+
+### Requirements
+- Node.js 24 or newer
+- A MongoDB database (local or Atlas)
+- A Redis server
+- An AWS S3 bucket
+- An email account for sending OTPs (for example, a Gmail app password)
+
+### Setup
 
 ```bash
-$ npm install
+git clone https://github.com/ANT0NI0US/Shopara.git
+cd Shopara
+npm install
+
+# create the env file for your environment and fill in the values
+cp .env.example .env.development
+
+npm run start:dev
 ```
 
-## Compile and run the project
+The app reads `.env.<NODE_ENV>` and uses `.env.development` when `NODE_ENV` is not set. Zod checks every variable at startup, so a missing or invalid value stops the app with a clear error.
 
-```bash
-# development
-$ npm run start
+The server listens on `PORT` (3000 by default).
 
-# watch mode
-$ npm run start:dev
+## Environment variables
 
-# production mode
-$ npm run start:prod
+See [`.env.example`](.env.example) for the full list. The groups:
+
+| Group | Variables |
+|---|---|
+| App | `NODE_ENV`, `PORT`, `APPLICATION_NAME`, `WEBSITE_URL` |
+| Database | `DB_URL_ATLAS`, `DB_REDIS_URI` |
+| Encryption | `ENC_KEY`, `IV_LENGTH` |
+| JWT | `ACCESS_ADMIN_TOKEN_SIGNATURE`, `ACCESS_USER_TOKEN_SIGNATURE`, `ACCESS_TOKEN_EXPIRES_IN`, `REFRESH_ADMIN_TOKEN_SIGNATURE`, `REFRESH_USER_TOKEN_SIGNATURE`, `REFRESH_TOKEN_EXPIRES_IN` |
+| Google sign-in | `WEB_CLIENT_IDS` |
+| Email and OTP | `APP_EMAIL`, `APP_PASSWORD`, `OTP_EXPIRES_TIME`, `BLOCK_OTP_TIME`, `MAX_OTP_TRIALS`, `MAX_OTP_ATTEMPTS` |
+| Social links in emails | `FACEBOOK`, `TWITTER`, `INSTAGRAM` |
+| Login | `MAX_INCORRECT_PASSWORD_ATTEMPTS` |
+| Cache | `USER_PROFILE_CACHE_TTL` |
+| AWS S3 | `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_ACCESS_SECRET_KEY`, `AWS_BUCKET_NAME`, `AWS_EXPIRES_IN` |
+| Notifications | `FIREBASE_SERVICE_ACCOUNT` |
+
+Never commit real `.env.*` files. `.gitignore` already excludes them.
+
+## API
+
+Every response has the same shape:
+
+```json
+{
+  "message": "Products retrieved successfully",
+  "data": { }
+}
 ```
 
-## Run tests
+Protected routes need `Authorization: Bearer <access token>`. 🔒 means signed-in users only, 👑 means admins only.
 
-```bash
-# unit tests
-$ npm run test
+### Auth: `/auth`
 
-# e2e tests
-$ npm run test:e2e
+| Method | Route | |
+|---|---|---|
+| POST | `/signup` | Sign up with email and password |
+| POST | `/signup-with-gmail` | Sign up or log in with Google |
+| PATCH | `/confirm-email` | Confirm the email with an OTP |
+| PATCH | `/resend-confirm-email` | Send a new confirmation OTP |
+| POST | `/login` | Log in |
+| PATCH | `/login-confirmation` | Finish login when two-step verification is on |
+| POST | `/enable-two-step-verification` 🔒 | Start enabling 2FA |
+| PATCH | `/confirm-two-step-verification` 🔒 | Confirm 2FA with the OTP |
+| POST | `/request-forgot-password-code` | Send a reset code |
+| POST | `/verify-forgot-password-code` | Check the reset code |
+| PATCH | `/reset-password` | Set a new password |
+| POST | `/rotate-token` 🔒 | Get new tokens with the refresh token |
+| POST | `/logout` 🔒 | Log out of this device or all devices |
 
-# test coverage
-$ npm run test:cov
+### User: `/user` 🔒
+
+| Method | Route | |
+|---|---|---|
+| GET | `/profile` | Current user's profile |
+| PATCH | `/update` | Update profile data |
+| PATCH | `/update-language` | Change the preferred language |
+| PATCH | `/profile-image` | Upload a profile image (`attachment`) |
+| DELETE | `/profile-image` | Remove the profile image |
+
+### Brands, categories and products
+
+The three resources share the same routes. Replace `:resource` with `brand`, `category` or `product`, and `:id` with `brandId`, `categoryId` or `productId`.
+
+| Method | Route | |
+|---|---|---|
+| POST | `/:resource` 👑 | Create (multipart/form-data) |
+| GET | `/:resource` | Public list: `?page=&limit=&search=` |
+| GET | `/:resource/:id` | Public details |
+| GET | `/:resource/admin` 👑 | Admin list: adds `?status=` (`0` archived, `1` active, empty for both) |
+| GET | `/:resource/admin/:id` 👑 | Admin details, archived documents included |
+| PATCH | `/:resource/:id` 👑 | Update |
+| PATCH | `/:resource/:id/freeze` 👑 | Archive |
+| PATCH | `/:resource/:id/restore` 👑 | Restore an archived document |
+| DELETE | `/:resource/:id/hard-delete` 👑 | Permanently delete an archived document and its files |
+
+Pagination: `page` starts at 1, and `limit` is between 5 and 100 (10 by default). List responses include `docs`, `docsCount`, `totalPages`, `currentPage`, `limit`, `hasNextPage` and `hasPreviousPage`.
+
+#### Upload fields
+- Brand and category: `attachment`, one image. Required on create, optional on update.
+- Product: `attachment` (main image, optional) and `gallery` (up to 5 images).
+- Allowed types: `jpg`, `jpeg`, `png`. Maximum size: 5 MB per file.
+
+#### Product body
+
+| Field | Create | Update | Notes |
+|---|---|---|---|
+| `name` | required | optional | 2 to 50 characters |
+| `description` | required | optional | 10 to 250 characters |
+| `originalPrice` | required | optional | ≥ 0 |
+| `salePrice` | required | optional | ≥ `originalPrice` |
+| `discountPercent` | optional | optional | 0 to 100 (0 by default) |
+| `stock` | optional | optional | ≥ 0 (0 by default) |
+| `categoryId`, `brandId` | required | optional | The brand must belong to the category |
+| `removeGallery` | | optional | S3 keys to remove from the gallery |
+| `removeImage` | | optional | `true` removes the main image |
+| `notifyUsers`, `removeNotifyUsers` | | optional | User ids |
+
+#### Coupon body
+
+| Field | Create | Update | Notes |
+|---|---|---|---|
+| `name` | required | optional | 2 to 50 characters, unique |
+| `type` | required | optional | `0` percent, `1` fixed |
+| `discount` | required | optional | ≥ 1, and ≤ 100 for percent coupons |
+| `startDate` | required | optional | Must be in the future |
+| `endDate` | required | optional | Must be after `startDate` |
+| `maxGlobalUses` | required | optional | Whole number ≥ 1 |
+| `maxUsesPerUser` | optional | optional | Whole number ≥ 1, at most `maxGlobalUses` (1 by default) |
+
+#### Category body
+- `name` (required on create)
+- `brandsId` (brand ids to link)
+- `removeBrandsId` (update only)
+
+### Coupons: `/coupon` 👑
+
+| Method | Route | |
+|---|---|---|
+| POST | `/` | Create (multipart/form-data, `attachment` image required) |
+| GET | `/admin` | List: `?page=&limit=&search=&status=` |
+| GET | `/admin/:couponId` | Details, archived coupons included |
+| PATCH | `/:couponId` | Update (image optional) |
+| PATCH | `/:couponId/freeze` | Archive |
+| PATCH | `/:couponId/restore` | Restore an archived coupon |
+| DELETE | `/:couponId/hard-delete` | Permanently delete an archived coupon and its image |
+
+### Cart: `/cart` 🔒
+
+| Method | Route | |
+|---|---|---|
+| POST | `/` | Add a product or change its quantity: `{ "productId", "quantity" }` |
+| GET | `/` | Get the cart with its products |
+| PATCH | `/remove-items` | Remove products: `{ "productIds": [] }` |
+| DELETE | `/` | Clear the cart |
+
+`quantity` is a whole number. Positive values add to the current quantity and negative values subtract from it. `productIds` needs at least one id; a single id sent as a string is also accepted.
+
+## How it works
+
+### Soft delete and slugs as Mongoose plugins
+Every catalog model registers two plugins from `src/common/plugins`:
+
+- `softDeletePlugin` adds `status: { $ne: ARCHIVE }` to every read and update, so archived documents stay hidden.
+  - A filter with `paranoid: false` skips this, which the admin endpoints use.
+  - `freeze` only matches active documents, and `restore` only matches archived ones.
+  - Deletes only match archived documents, unless the filter has `force: true`.
+- `slugPlugin` builds `slug` from `name`, on create and on every update, aggregation pipeline updates included. It runs in `pre("validate")` because `slug` is required and Mongoose validates before `pre("save")` runs.
+
+### Shared building blocks
+- `DatabaseRepository<T>` (`src/common/repository/base.repository.ts`) is the base class for every repository: create, find, update, delete and paginate.
+- `PaginationQueryDto` and `AdminPaginationQueryDto` are the query DTOs that every list endpoint extends.
+- `searchFilter()` and `adminStatusFilter()` (`src/common/utils/query.ts`) build the search and status filters.
+- Validation decorators (`src/common/validation.ts`) such as `IsIdField`, `IsIdArrayField`, `IsPage`, `IsLimit`, `ToUniqueArray` and `ToBoolean`, plus `IsGTE` for comparing two fields.
+- `CloudService` handles S3 uploads, presigned URLs and folder deletes.
+- `CacheService` wraps Redis.
+- `SecurityService` handles hashing and encryption.
+- `TokenService` signs, verifies and revokes JWTs.
+- `EmailService` sends OTP and notification emails with Nodemailer.
+
+### Pipeline updates
+Category and product updates are aggregation pipelines, so one query can add to an array and remove from it at the same time (`$setUnion` with `$setDifference`). Pipelines skip Mongoose casting, so ids are converted to `ObjectId` before the query. A missing array is replaced with `[]`.
+
+## Project structure
+
+```
+src/
+├── main.ts                  # bootstrap: CORS, security headers, global interceptor
+├── app.module.ts            # config, i18n, MongoDB, feature modules
+├── config/
+│   └── env.validation.ts    # Zod schema for environment variables
+├── common/
+│   ├── constants/           # pagination limits
+│   ├── decorator/           # @Auth, @User, @IsGTE, ...
+│   ├── dto/                 # shared pagination DTOs
+│   ├── enum/
+│   ├── guards/              # authentication and authorization
+│   ├── interceptors/
+│   ├── interface/
+│   ├── module/              # auth, cache (Redis), cloud (S3), email, security, token
+│   ├── plugins/             # softDeletePlugin, slugPlugin
+│   ├── repository/          # base repository + one per model
+│   ├── resolvers/           # language resolvers for i18n
+│   ├── utils/               # multer, slug, query helpers, ObjectId
+│   └── validation.ts        # reusable validation decorators
+├── i18n/
+│   ├── en/                  # auth, brand, cart, category, coupon, product, user, email, upload, validation
+│   └── ar/
+├── model/                   # Mongoose schemas: user, brand, category, product, cart, coupon
+└── modules/
+    ├── auth/
+    ├── user/
+    ├── brand/
+    ├── category/
+    ├── product/
+    ├── cart/
+    └── coupon/
 ```
 
-## Deployment
+## Scripts
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+| Command | What it does |
+|---|---|
+| `npm run start:dev` | Start in watch mode with `NODE_ENV=development` |
+| `npm run start:prod` | Run the build with `NODE_ENV=production` |
+| `npm run build` | Compile to `dist/` |
+| `npm run lint` | Lint with oxlint |
+| `npm run format` | Format with Prettier |
+| `npm test` | Unit tests (Vitest) |
+| `npm run test:e2e` | End-to-end tests |
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Roadmap
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
-
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- [x] Auth: email and Google sign-up, OTP, 2FA, token rotation, logout
+- [x] User profile and profile image
+- [x] Brands
+- [x] Categories
+- [x] Products
+- [x] Cart
+- [x] Coupons
+- [ ] Orders and payments
+- [ ] Push notifications for `notifyUsers`

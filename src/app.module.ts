@@ -19,7 +19,9 @@ import { UserLanguageResolver } from "./common/resolvers/user-language.resolver.
 import { envSchema, type Env } from "./config/env.validation.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { BrandModule } from "./modules/brand/brand.module.js";
+import { CartModule } from "./modules/cart/cart.module.js";
 import { CategoryModule } from "./modules/category/category.module.js";
+import { CouponModule } from "./modules/coupon/coupon.module.js";
 import { ProductModule } from "./modules/product/product.module.js";
 import { UserModule } from "./modules/user/user.module.js";
 
@@ -57,12 +59,14 @@ import { UserModule } from "./modules/user/user.module.js";
       }),
     }),
     SharedAuthModule,
+    CloudModule,
     AuthModule,
     UserModule,
-    ProductModule,
     BrandModule,
-    CloudModule,
     CategoryModule,
+    ProductModule,
+    CartModule,
+    CouponModule,
   ],
   controllers: [AppController],
   providers: [

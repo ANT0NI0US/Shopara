@@ -1,0 +1,20 @@
+{
+  "success": {
+    "created": "Coupon created successfully",
+    "updated": "Coupon updated successfully",
+    "listed": "Coupons retrieved successfully",
+    "retrieved": "Coupon retrieved successfully",
+    "archived": "Coupon archived successfully",
+    "restored": "Coupon restored successfully",
+    "deleted": "Coupon deleted permanently"
+  },
+  "errors": {
+    "duplicated": "A coupon with this name already exists",
+    "notFound": "Coupon not found",
+    "updateFailed": "Coupon could not be updated",
+    "percentMax": "A percentage discount cannot be more than {max}%",
+    "invalidDates": "The end date must be after the start date",
+    "perUserExceedsGlobal": "Uses per account cannot be more than the total uses",
+    "globalBelowUsed": "Total uses cannot be lower than {used}, the number of times the coupon was already used"
+  }
+}

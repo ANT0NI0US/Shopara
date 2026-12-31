@@ -5,6 +5,7 @@ import { IBrand } from "../common/interface/brand.interface.js";
 import { IUser } from "../common/interface/user.interface.js";
 import { slugPlugin } from "../common/plugins/slug.plugin.js";
 import { softDeletePlugin } from "../common/plugins/soft-delete.plugin.js";
+import { User } from "./user.model.js";
 
 @Schema({
   timestamps: true,
@@ -27,16 +28,20 @@ export class Brand implements IBrand {
   })
   name: string;
 
-  @Prop({ type: String, minLength: 2, maxLength: 60 })
+  @Prop({ type: String, minLength: 2, maxLength: 60, required: true })
   slug: string;
 
   @Prop({ type: String, required: true })
   image: string;
 
-  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: "User", required: true })
+  @Prop({
+    type: mongoose.Schema.Types.ObjectId,
+    ref: User.name,
+    required: true,
+  })
   createdBy: Types.ObjectId | IUser;
 
-  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: "User" })
+  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: User.name })
   updatedBy?: Types.ObjectId | IUser | undefined;
 
   @Prop({

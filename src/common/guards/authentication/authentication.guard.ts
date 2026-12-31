@@ -6,12 +6,12 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { I18nService } from "@nestjs/i18n";
+import { Request } from "express";
 import { tokenTypeName } from "../../decorator/tokeType.decorator.js";
 import { AuthEnum } from "../../enum/auth.enum.js";
 import { CTXEnum } from "../../enum/context.enum.js";
 import { TokenTypeEnum } from "../../enum/security.enum.js";
-import { IAuthRequest } from "../../interface/auth.interface.js";
-import { TokenService } from "../../service/token.service.js";
+import { TokenService } from "../../module/token/token.service.js";
 
 @Injectable()
 export class AuthenticationGuard implements CanActivate {
@@ -29,7 +29,7 @@ export class AuthenticationGuard implements CanActivate {
           context.getClass(),
         ]) ?? TokenTypeEnum.ACCESS;
 
-      let req!: IAuthRequest;
+      let req!: Request;
       let authorization!: string;
 
       switch (ctxTypeValue) {

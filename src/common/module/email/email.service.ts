@@ -1,17 +1,18 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { I18nContext, I18nService } from "@nestjs/i18n";
 import { randomInt } from "node:crypto";
 import nodemailer, { type Attachment, type Transporter } from "nodemailer";
-import { EmailSubjectEnum } from "../enum/email.enum.js";
-import { EventsEnum } from "../enum/events.enum.js";
-import { ProviderEnum } from "../enum/user.enum.js";
-import { emailEvent } from "../events/email.event.js";
-import { TooManyRequestsException } from "../exceptions/domain.exception.js";
+import { EmailSubjectEnum } from "../../enum/email.enum.js";
+import { EventsEnum } from "../../enum/events.enum.js";
+import { ProviderEnum } from "../../enum/user.enum.js";
+import { emailEvent } from "../../events/email.event.js";
+import { TooManyRequestsException } from "../../exceptions/domain.exception.js";
 import {
   EmailTemplateInput,
   IEmailLayout,
@@ -19,13 +20,13 @@ import {
   IOtpEmailData,
   IUserEmail,
   OtpEmailSubject,
-} from "../interface/sendEmail.interface.js";
-import { SecurityService } from "../module/security/security.service.js";
-import { CacheService } from "../module/cache/cache.service.js";
+} from "../../interface/sendEmail.interface.js";
+import { SecurityService } from "../security/security.service.js";
+import { CacheService } from "../cache/cache.service.js";
+import { EMAIL_TRANSPORTER } from "./email.constants.js";
 
 @Injectable()
 export class EmailService {
-  private readonly _transporter: Transporter;
   private readonly _APP_EMAIL!: string;
 
   constructor(
@@ -34,18 +35,9 @@ export class EmailService {
     private readonly _cacheService: CacheService,
     private readonly _i18n: I18nService,
     private readonly _i18nContext: I18nContext,
+    @Inject(EMAIL_TRANSPORTER) private readonly _transporter: Transporter,
   ) {
     this._APP_EMAIL = this._configService.get<string>("APP_EMAIL") as string;
-
-    this._transporter = nodemailer.createTransport({
-      service: "gmail",
-      secure: true,
-
-      auth: {
-        user: this._APP_EMAIL,
-        pass: this._configService.get<string>("APP_PASSWORD") as string,
-      },
-    });
   }
 
   // ------------------------------------------------ REDIS KEYS --------------------------------------------------- //
@@ -360,12 +352,12 @@ export class EmailService {
       },
     };
 
-    emailEvent.emit(EventsEnum.SEND_EMAIL, () => {
+    emailEvent.emit(EventsEnum.SEND_EMAIL, () =>
       this.sendEmail({
         to: email,
         subject,
         html: this.emailTemplate(template),
-      });
-    });
+      }),
+    );
   }
 }
