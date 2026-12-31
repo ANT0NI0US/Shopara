@@ -6,16 +6,15 @@ import {
 import { I18nService } from "@nestjs/i18n";
 import { PopulateOptions, QueryFilter, Types } from "mongoose";
 import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
-import { adminStatusFilter, searchFilter } from "../../common/utils/query.js";
 import { IPaginate } from "../../common/interface/paginate.interface.js";
 import { IProduct } from "../../common/interface/product.interface.js";
 import { CloudService } from "../../common/module/cloud/cloud.service.js";
-import { BrandRepository } from "../../common/repository/brand.repository.js";
 import { CategoryRepository } from "../../common/repository/category.repository.js";
 import { ProductRepository } from "../../common/repository/product.repository.js";
 import { UserRepository } from "../../common/repository/user.repository.js";
 import { FileType } from "../../common/types/multer.types.js";
 import { toObjectId } from "../../common/utils/objectId.js";
+import { adminStatusFilter, searchFilter } from "../../common/utils/query.js";
 import { HProduct } from "../../model/product.model.js";
 import { HUser } from "../../model/user.model.js";
 import {
@@ -44,7 +43,6 @@ const GalleryMax = 5;
 export class ProductService {
   constructor(
     private readonly _categoryRepository: CategoryRepository,
-    private readonly _brandRepository: BrandRepository,
     private readonly _productRepository: ProductRepository,
     private readonly _userRepository: UserRepository,
     private readonly _cloudService: CloudService,
@@ -113,7 +111,25 @@ export class ProductService {
     salePrice: number;
     discountPercent: number;
   }): number {
-    return Number((salePrice - (discountPercent / 100) * salePrice).toFixed(2));
+    const value = Number(
+      (salePrice - (discountPercent / 100) * salePrice).toFixed(2),
+    );
+
+    return value > 0 ? value : 1;
+  }
+
+  private async _removeAttachments({
+    image,
+    gallery = [],
+  }: {
+    image: string | undefined;
+    gallery: string[] | undefined;
+  }) {
+    const keysToDelete = image ? [...gallery, image] : gallery;
+
+    if (keysToDelete.length) {
+      await this._cloudService.deleteAssets({ Keys: keysToDelete });
+    }
   }
 
   async create({
@@ -149,9 +165,7 @@ export class ProductService {
       );
     }
 
-    let finalPrice = this._calcPrice({ salePrice, discountPercent });
-
-    finalPrice = finalPrice < 1 ? 1 : finalPrice;
+    const finalPrice = this._calcPrice({ salePrice, discountPercent });
 
     const productId = new Types.ObjectId();
 
@@ -243,21 +257,6 @@ export class ProductService {
       throw new NotFoundException(this._i18n.t("product.errors.notFound"));
     }
 
-    if (categoryId || brandId) {
-      const category = await this._categoryRepository.findOne({
-        filter: {
-          _id: categoryId ?? (existingProduct.categoryId as Types.ObjectId),
-          brandsId: brandId ?? (existingProduct.brandId as Types.ObjectId),
-        },
-      });
-
-      if (!category) {
-        throw new NotFoundException(
-          this._i18n.t("product.errors.categoryBrandMismatch"),
-        );
-      }
-    }
-
     discountPercent = discountPercent ?? existingProduct.discountPercent ?? 0;
     salePrice = salePrice ?? existingProduct.salePrice;
     originalPrice = originalPrice ?? existingProduct.originalPrice;
@@ -268,9 +267,29 @@ export class ProductService {
       );
     }
 
-    let finalPrice = this._calcPrice({ salePrice, discountPercent });
+    const finalPrice = this._calcPrice({ salePrice, discountPercent });
 
-    finalPrice = finalPrice < 1 ? 1 : finalPrice;
+    if (categoryId || brandId) {
+      brandId = brandId ?? (existingProduct.brandId as string);
+      categoryId = categoryId ?? (existingProduct.categoryId as string);
+      if (!(
+        existingProduct.brandId.toString() == brandId &&
+        existingProduct.categoryId.toString() == categoryId
+      )) {
+        const category = await this._categoryRepository.findOne({
+          filter: {
+            _id: categoryId ?? (existingProduct.categoryId as Types.ObjectId),
+            brandsId: brandId ?? (existingProduct.brandId as Types.ObjectId),
+          },
+        });
+
+        if (!category) {
+          throw new NotFoundException(
+            this._i18n.t("product.errors.categoryBrandMismatch"),
+          );
+        }
+      }
+    }
 
     if (notifyUsers.length) {
       const count = await this._userRepository.countDocuments({
@@ -316,7 +335,7 @@ export class ProductService {
       oldImage = existingProduct.image;
     }
 
-    let gallery!: string[] | undefined;
+    let gallery: string[] | undefined = [];
 
     if (files.gallery?.length) {
       gallery = await this._cloudService.uploadAssetsWithSize({
@@ -378,38 +397,20 @@ export class ProductService {
         options: { populate: productPopulate },
       });
     } catch (error) {
-      if (image) {
-        await this._cloudService.deleteAsset({ Key: image });
-      }
-
-      if (gallery?.length) {
-        await this._cloudService.deleteAssets({ Keys: gallery });
-      }
+      await this._removeAttachments({ image, gallery });
 
       throw error;
     }
 
     if (!doc) {
-      if (image) {
-        await this._cloudService.deleteAsset({ Key: image });
-      }
-
-      if (gallery?.length) {
-        await this._cloudService.deleteAssets({ Keys: gallery });
-      }
+      await this._removeAttachments({ image, gallery });
 
       throw new BadRequestException(
         this._i18n.t("product.errors.updateFailed"),
       );
     }
 
-    if (oldImage) {
-      await this._cloudService.deleteAsset({ Key: oldImage });
-    }
-
-    if (removeGallery?.length) {
-      await this._cloudService.deleteAssets({ Keys: removeGallery });
-    }
+    await this._removeAttachments({ image: oldImage, gallery: removeGallery });
 
     return doc.toJSON();
   }

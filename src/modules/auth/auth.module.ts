@@ -1,16 +1,22 @@
-import { MiddlewareConsumer, Module, RequestMethod } from "@nestjs/common";
+import {
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+} from "@nestjs/common";
 import { OAuth2Client } from "google-auth-library";
 import { TokenTypeEnum } from "../../common/enum/security.enum.js";
 import { preAuthMiddleware } from "../../common/middleware/authentication.middleware.js";
-import { EmailService } from "../../common/service/email.service.js";
+import { EmailModule } from "../../common/module/email/email.module.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
 
 @Module({
+  imports: [EmailModule],
   controllers: [AuthController],
-  providers: [AuthService, EmailService, OAuth2Client],
+  providers: [AuthService, OAuth2Client],
 })
-export class AuthModule {
+export class AuthModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(preAuthMiddleware(TokenTypeEnum.ACCESS)).forRoutes(
       {

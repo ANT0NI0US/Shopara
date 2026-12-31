@@ -13,14 +13,13 @@ import { Token } from "../../common/decorator/tokeType.decorator.js";
 import { Payload, User } from "../../common/decorator/user.decorator.js";
 import { TokenTypeEnum } from "../../common/enum/security.enum.js";
 import { AuthenticationGuard } from "../../common/guards/authentication/authentication.guard.js";
-import { type IAuthRequest } from "../../common/interface/auth.interface.js";
 import { IResponse } from "../../common/interface/response.interface.js";
 import { type TokenPayloadType } from "../../common/types/jwtPayload.types.js";
 import { getIssuer } from "../../common/utils/issuer.js";
 import { type HUser } from "../../model/user.model.js";
-import { AuthService } from "./auth.service.js";
 import * as dto from "./auth.dto.js";
 import type * as entities from "./auth.entities.js";
+import { AuthService } from "./auth.service.js";
 
 @Controller("auth")
 export class AuthController {
@@ -182,7 +181,7 @@ export class AuthController {
   @Token(TokenTypeEnum.REFRESH)
   @UseGuards(AuthenticationGuard)
   @Post("rotate-token")
-  async rotateToken(@Req() req: IAuthRequest): Promise<IResponse> {
+  async rotateToken(@Req() req: Request): Promise<IResponse> {
     const tokens = await this._authService.rotateToken({
       payload: req.payload,
       user: req.user,

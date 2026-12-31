@@ -16,8 +16,8 @@ import { TooManyRequestsException } from "../../common/exceptions/domain.excepti
 import { CacheService } from "../../common/module/cache/cache.service.js";
 import { SecurityService } from "../../common/module/security/security.service.js";
 import { UserRepository } from "../../common/repository/user.repository.js";
-import { EmailService } from "../../common/service/email.service.js";
-import { TokenService } from "../../common/service/token.service.js";
+import { EmailService } from "../../common/module/email/email.service.js";
+import { TokenService } from "../../common/module/token/token.service.js";
 import { TokenPayloadType } from "../../common/types/jwtPayload.types.js";
 import { languageByLocale } from "../../common/utils/language.js";
 import type { Env } from "../../config/env.validation.js";
