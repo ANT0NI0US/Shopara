@@ -1,8 +1,6 @@
-import { Type } from "class-transformer";
-import { IsIn, IsOptional, IsString } from "class-validator";
+import { IsBoolean, IsOptional, IsString } from "class-validator";
 import { PAGINATION } from "../constants/pagination.constants.js";
-import { DeleteStatusEnum } from "../enum/status.enum.js";
-import { IsLimit, IsPage } from "../validation.js";
+import { IsLimit, IsPage, ToBoolean } from "../validation.js";
 
 export class PaginationQueryDto {
   @IsPage()
@@ -17,8 +15,8 @@ export class PaginationQueryDto {
 }
 
 export class AdminPaginationQueryDto extends PaginationQueryDto {
-  @Type(() => Number)
+  @ToBoolean()
+  @IsBoolean()
   @IsOptional()
-  @IsIn([DeleteStatusEnum.ACTIVE, DeleteStatusEnum.ARCHIVE])
-  status?: DeleteStatusEnum;
+  deleted?: boolean;
 }

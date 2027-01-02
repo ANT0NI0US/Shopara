@@ -6,8 +6,8 @@ import {
 } from "@nestjs/common";
 import { I18nService } from "@nestjs/i18n";
 import { PopulateOptions, QueryFilter } from "mongoose";
-import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
-import { adminStatusFilter, searchFilter } from "../../common/utils/query.js";
+import { adminDeletedFilter, searchFilter } from "../../common/utils/query.js";
+import { hasUpdateData } from "../../common/utils/update.js";
 import { ICategory } from "../../common/interface/category.interface.js";
 import { IPaginate } from "../../common/interface/paginate.interface.js";
 import { CloudService } from "../../common/module/cloud/cloud.service.js";
@@ -18,8 +18,6 @@ import { toObjectId } from "../../common/utils/objectId.js";
 import { HCategory } from "../../model/category.model.js";
 import { HUser } from "../../model/user.model.js";
 import * as dto from "./category.dto.js";
-
-const CategoryFolderName = "Categories";
 
 const categoryPopulate: PopulateOptions[] = [
   { path: "brandsId", select: "name slug image" },
@@ -33,6 +31,8 @@ export class CategoryService {
     private readonly _cloudService: CloudService,
     private readonly _i18n: I18nService,
   ) {}
+
+  private _CategoryFolderName: string = "Categories";
 
   private async _paginateCategories({
     filter,
@@ -123,7 +123,7 @@ export class CategoryService {
     }
 
     const image = await this._cloudService.uploadAssetWithSize({
-      path: CategoryFolderName,
+      path: this._CategoryFolderName,
       file,
     });
 
@@ -162,6 +162,10 @@ export class CategoryService {
     const { categoryId } = params;
     const { name, brandsId = [], removeBrandsId = [] } = body;
 
+    if (!hasUpdateData(body, !!file)) {
+      throw new BadRequestException(this._i18n.t("validation.emptyUpdate"));
+    }
+
     const existingCategory = await this._categoryRepository.findOne({
       filter: {
         _id: categoryId,
@@ -193,7 +197,7 @@ export class CategoryService {
       oldImage = existingCategory.image;
 
       image = await this._cloudService.uploadAssetWithSize({
-        path: CategoryFolderName,
+        path: this._CategoryFolderName,
         file,
       });
     }
@@ -265,7 +269,7 @@ export class CategoryService {
     query: dto.AdminFindAllCategoryQueryDto;
   }): Promise<IPaginate<ICategory>> {
     return this._paginateCategories({
-      filter: adminStatusFilter(query.status),
+      filter: adminDeletedFilter(query.deleted),
       query,
     });
   }
@@ -290,7 +294,7 @@ export class CategoryService {
 
     const category = await this._categoryRepository.findOneAndUpdate({
       filter: { _id: categoryId },
-      update: { status: DeleteStatusEnum.ARCHIVE, updatedBy: user._id },
+      update: { deletedAt: new Date(), deletedBy: user._id },
     });
 
     if (!category) {
@@ -310,10 +314,13 @@ export class CategoryService {
     const category = await this._categoryRepository.findOneAndUpdate({
       filter: {
         _id: categoryId,
-        status: DeleteStatusEnum.ARCHIVE,
         paranoid: false,
       },
-      update: { status: DeleteStatusEnum.ACTIVE, updatedBy: user._id },
+      update: {
+        restoredAt: new Date(),
+        restoredBy: user._id,
+        $unset: { deletedAt: 1, deletedBy: 1 },
+      },
       options: { populate: categoryPopulate },
     });
 
@@ -328,7 +335,7 @@ export class CategoryService {
     const { categoryId } = params;
 
     const category = await this._categoryRepository.findOneAndDelete({
-      filter: { _id: categoryId, status: DeleteStatusEnum.ARCHIVE },
+      filter: { _id: categoryId },
     });
 
     if (!category) {

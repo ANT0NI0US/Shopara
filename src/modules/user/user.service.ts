@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -8,6 +9,7 @@ import { LanguageEnum } from "../../common/enum/language.enum.js";
 import { IUser } from "../../common/interface/user.interface.js";
 import { SecurityService } from "../../common/module/security/security.service.js";
 import { UserRepository } from "../../common/repository/user.repository.js";
+import { hasUpdateData } from "../../common/utils/update.js";
 import { CacheService } from "../../common/module/cache/cache.service.js";
 import { CloudService } from "../../common/module/cloud/cloud.service.js";
 import { TokenService } from "../../common/module/token/token.service.js";
@@ -42,6 +44,10 @@ export class UserService {
     user: HUser;
     updatedData: dto.UpdateDto;
   }): Promise<IUser> {
+    if (!hasUpdateData(updatedData)) {
+      throw new BadRequestException(this._i18n.t("validation.emptyUpdate"));
+    }
+
     if (updatedData.phone) {
       updatedData.phone = await this._securityService.encrypt(
         updatedData.phone,

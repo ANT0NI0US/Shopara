@@ -1,6 +1,5 @@
 import { MongooseModule, Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import mongoose, { HydratedDocument, Types } from "mongoose";
-import { DeleteStatusEnum } from "../common/enum/status.enum.js";
 import { IBrand } from "../common/interface/brand.interface.js";
 import { ICategory } from "../common/interface/category.interface.js";
 import { IUser } from "../common/interface/user.interface.js";
@@ -51,13 +50,6 @@ export class Category implements ICategory {
 
   @Prop({ type: mongoose.Schema.Types.ObjectId, ref: User.name })
   updatedBy?: Types.ObjectId | IUser | undefined;
-
-  @Prop({
-    type: Number,
-    enum: DeleteStatusEnum,
-    default: DeleteStatusEnum.ACTIVE,
-  })
-  status: DeleteStatusEnum;
 }
 
 const categorySchema = SchemaFactory.createForClass(Category);

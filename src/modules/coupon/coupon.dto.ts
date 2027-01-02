@@ -57,6 +57,8 @@ export class CreateCouponDto implements Partial<ICoupon> {
   maxUsesPerUser?: number;
 }
 
-export class UpdateCouponDto extends PartialType(CreateCouponDto) {}
+export class UpdateCouponDto extends PartialType(CreateCouponDto, {
+  skipNullProperties: false,
+}) {}
 
 export class AdminFindAllCouponQueryDto extends AdminPaginationQueryDto {}

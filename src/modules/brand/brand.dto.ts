@@ -18,7 +18,9 @@ export class CreateBrandDto implements Partial<IBrand> {
   name: string;
 }
 
-export class UpdateBrandDto extends PartialType(CreateBrandDto) {}
+export class UpdateBrandDto extends PartialType(CreateBrandDto, {
+  skipNullProperties: false,
+}) {}
 
 export class FindAllBrandQueryDto extends PaginationQueryDto {}
 

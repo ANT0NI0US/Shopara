@@ -5,7 +5,6 @@ import {
 } from "@nestjs/common";
 import { I18nService } from "@nestjs/i18n";
 import { PopulateOptions, QueryFilter, Types } from "mongoose";
-import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
 import { IPaginate } from "../../common/interface/paginate.interface.js";
 import { IProduct } from "../../common/interface/product.interface.js";
 import { CloudService } from "../../common/module/cloud/cloud.service.js";
@@ -14,7 +13,8 @@ import { ProductRepository } from "../../common/repository/product.repository.js
 import { UserRepository } from "../../common/repository/user.repository.js";
 import { FileType } from "../../common/types/multer.types.js";
 import { toObjectId } from "../../common/utils/objectId.js";
-import { adminStatusFilter, searchFilter } from "../../common/utils/query.js";
+import { adminDeletedFilter, searchFilter } from "../../common/utils/query.js";
+import { hasUpdateData } from "../../common/utils/update.js";
 import { HProduct } from "../../model/product.model.js";
 import { HUser } from "../../model/user.model.js";
 import {
@@ -24,6 +24,8 @@ import {
   ProductIdDto,
   UpdateProductDto,
 } from "./product.dto.js";
+import { Env } from "../../config/env.validation.js";
+import { ConfigService } from "@nestjs/config";
 
 const productPopulate: PopulateOptions[] = [
   { path: "brandId", select: "name slug image" },
@@ -36,18 +38,27 @@ const productPublicPopulate: PopulateOptions[] = [
   { path: "categoryId", select: "name slug image" },
 ];
 
-const ProductFolderName = "Products";
-const GalleryMax = 5;
-
 @Injectable()
 export class ProductService {
+  private readonly _MAX_PRODUCT_GALLERY_IMAGES!: number;
+
   constructor(
     private readonly _categoryRepository: CategoryRepository,
     private readonly _productRepository: ProductRepository,
     private readonly _userRepository: UserRepository,
     private readonly _cloudService: CloudService,
+    private readonly _configService: ConfigService<Env, true>,
     private readonly _i18n: I18nService,
-  ) {}
+  ) {
+    this._MAX_PRODUCT_GALLERY_IMAGES = this._configService.get(
+      "MAX_PRODUCT_GALLERY_IMAGES",
+      {
+        infer: true,
+      },
+    );
+  }
+
+  private _ProductFolderName: string = "Products";
 
   private async _paginateProducts({
     filter,
@@ -173,7 +184,7 @@ export class ProductService {
     if (files.attachment?.length) {
       image = await this._cloudService.uploadAssetWithSize({
         file: files.attachment[0],
-        path: `${ProductFolderName}/${productId}`,
+        path: `${this._ProductFolderName}/${productId}`,
       });
     }
 
@@ -181,7 +192,7 @@ export class ProductService {
     if (files.gallery?.length) {
       gallery = await this._cloudService.uploadAssetsWithSize({
         files: files.gallery,
-        path: `${ProductFolderName}/${productId}/gallery`,
+        path: `${this._ProductFolderName}/${productId}/gallery`,
       });
     }
 
@@ -207,7 +218,7 @@ export class ProductService {
       });
     } catch (error) {
       await this._cloudService.deleteFileDir({
-        prefix: `${ProductFolderName}/${productId}`,
+        prefix: `${this._ProductFolderName}/${productId}`,
       });
 
       throw error;
@@ -246,6 +257,12 @@ export class ProductService {
     } = body;
 
     const { productId } = params;
+
+    const hasFiles = !!(files?.attachment?.length || files?.gallery?.length);
+
+    if (!hasUpdateData(body, hasFiles)) {
+      throw new BadRequestException(this._i18n.t("validation.emptyUpdate"));
+    }
 
     const existingProduct = await this._productRepository.findOne({
       filter: {
@@ -312,10 +329,10 @@ export class ProductService {
       removeGallery.length +
       (files.gallery?.length ?? 0);
 
-    if (galleryLength > GalleryMax) {
+    if (galleryLength > this._MAX_PRODUCT_GALLERY_IMAGES) {
       throw new BadRequestException(
         this._i18n.t("product.errors.galleryLimit", {
-          args: { max: GalleryMax },
+          args: { max: this._MAX_PRODUCT_GALLERY_IMAGES },
         }),
       );
     }
@@ -328,7 +345,7 @@ export class ProductService {
       oldImage = existingProduct.image;
 
       image = await this._cloudService.uploadAssetWithSize({
-        path: `${ProductFolderName}/${existingProduct._id}`,
+        path: `${this._ProductFolderName}/${existingProduct._id}`,
         file: files.attachment[0],
       });
     } else if (removeImage) {
@@ -339,7 +356,7 @@ export class ProductService {
 
     if (files.gallery?.length) {
       gallery = await this._cloudService.uploadAssetsWithSize({
-        path: `${ProductFolderName}/${existingProduct._id}/gallery`,
+        path: `${this._ProductFolderName}/${existingProduct._id}/gallery`,
         files: files.gallery,
       });
     }
@@ -429,7 +446,7 @@ export class ProductService {
     query: AdminFindAllProductQueryDto;
   }): Promise<IPaginate<IProduct>> {
     return this._paginateProducts({
-      filter: adminStatusFilter(query.status),
+      filter: adminDeletedFilter(query.deleted),
       query,
       isAdmin: true,
     });
@@ -455,7 +472,7 @@ export class ProductService {
 
     const product = await this._productRepository.findOneAndUpdate({
       filter: { _id: productId },
-      update: { status: DeleteStatusEnum.ARCHIVE, updatedBy: user._id },
+      update: { deletedAt: new Date(), deletedBy: user._id },
     });
 
     if (!product) {
@@ -475,10 +492,13 @@ export class ProductService {
     const product = await this._productRepository.findOneAndUpdate({
       filter: {
         _id: productId,
-        status: DeleteStatusEnum.ARCHIVE,
         paranoid: false,
       },
-      update: { status: DeleteStatusEnum.ACTIVE, updatedBy: user._id },
+      update: {
+        restoredAt: new Date(),
+        restoredBy: user._id,
+        $unset: { deletedAt: 1, deletedBy: 1 },
+      },
       options: { populate: productPopulate },
     });
 
@@ -493,7 +513,7 @@ export class ProductService {
     const { productId } = params;
 
     const product = await this._productRepository.findOneAndDelete({
-      filter: { _id: productId, status: DeleteStatusEnum.ARCHIVE },
+      filter: { _id: productId },
     });
 
     if (!product) {
@@ -501,7 +521,7 @@ export class ProductService {
     }
 
     await this._cloudService.deleteFileDir({
-      prefix: `${ProductFolderName}/${product._id}`,
+      prefix: `${this._ProductFolderName}/${product._id}`,
     });
   }
 }

@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 import { CouponTypeEnum } from "../enum/coupon.enum.js";
-import { DeleteStatusEnum } from "../enum/status.enum.js";
+import { ISoftDelete } from "./soft-delete.interface.js";
 import { IUser } from "./user.interface.js";
 
 export interface ICouponUsage {
@@ -9,7 +9,7 @@ export interface ICouponUsage {
   time: Date;
 }
 
-export interface ICoupon {
+export interface ICoupon extends ISoftDelete {
   name: string;
   slug: string;
   image: string;
@@ -24,7 +24,6 @@ export interface ICoupon {
 
   createdBy: IUser | Types.ObjectId;
   updatedBy?: IUser | Types.ObjectId;
-  status: DeleteStatusEnum;
 
   createdAt?: Date;
   updatedAt?: Date;

@@ -7,7 +7,7 @@
     // Environment Settings
     "module": "nodenext",
     "target": "ES2023",
-    "types": ["vitest/globals", "node"],
+    "types": ["vitest/globals", "node", "multer"],
 
     // Stricter Typechecking Options
     // "noUncheckedIndexedAccess": true,

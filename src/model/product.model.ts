@@ -1,6 +1,5 @@
 import { MongooseModule, Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import mongoose, { HydratedDocument, Types } from "mongoose";
-import { DeleteStatusEnum } from "../common/enum/status.enum.js";
 import { IBrand } from "../common/interface/brand.interface.js";
 import { ICategory } from "../common/interface/category.interface.js";
 import { IProduct } from "../common/interface/product.interface.js";
@@ -90,13 +89,6 @@ export class Product implements IProduct {
     default: [],
   })
   notifyUsers?: Types.ObjectId[] | IUser[] | undefined;
-
-  @Prop({
-    type: Number,
-    enum: DeleteStatusEnum,
-    default: DeleteStatusEnum.ACTIVE,
-  })
-  status: DeleteStatusEnum;
 }
 
 const productSchema = SchemaFactory.createForClass(Product);

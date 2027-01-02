@@ -1,15 +1,21 @@
 import { Schema } from "mongoose";
-import { DeleteStatusEnum } from "../enum/status.enum.js";
+
+const notDeleted = { deletedAt: null };
+const deleted = { deletedAt: { $ne: null } };
 
 export function softDeletePlugin(schema: Schema) {
+  schema.add({
+    deletedAt: { type: Date },
+    deletedBy: { type: Schema.Types.ObjectId, ref: "User" },
+    restoredAt: { type: Date },
+    restoredBy: { type: Schema.Types.ObjectId, ref: "User" },
+  });
+
   schema.pre(["find", "findOne", "countDocuments"], async function () {
     const query = this.getFilter();
 
     if (query.paranoid != false) {
-      this.setQuery({
-        ...query,
-        status: { $ne: DeleteStatusEnum.ARCHIVE },
-      });
+      this.setQuery({ ...query, ...notDeleted });
     }
   });
 
@@ -21,35 +27,25 @@ export function softDeletePlugin(schema: Schema) {
 
       if (Array.isArray(rawUpdate)) {
         if (query.paranoid != false) {
-          this.setQuery({
-            ...query,
-            status: { $ne: DeleteStatusEnum.ARCHIVE },
-          });
+          this.setQuery({ ...query, ...notDeleted });
         }
         return;
       }
 
       const update = (rawUpdate ?? {}) as Record<string, any>;
 
-      if (update.status == DeleteStatusEnum.ACTIVE) {
-        this.setQuery({
-          ...query,
-          status: { $eq: DeleteStatusEnum.ARCHIVE },
-        });
-      } else if (update.status == DeleteStatusEnum.ARCHIVE) {
-        this.setQuery({
-          ...query,
-          status: { $eq: DeleteStatusEnum.ACTIVE },
-        });
+      if (update.deletedAt) {
+        this.setQuery({ ...query, ...notDeleted });
+        return;
       }
 
-      const hasStatus = update.status !== undefined;
+      if (update.restoredAt) {
+        this.setQuery({ ...query, ...deleted });
+        return;
+      }
 
-      if (!hasStatus && query.paranoid != false) {
-        this.setQuery({
-          ...query,
-          status: { $ne: DeleteStatusEnum.ARCHIVE },
-        });
+      if (query.paranoid != false) {
+        this.setQuery({ ...query, ...notDeleted });
       }
     },
   );
@@ -60,10 +56,7 @@ export function softDeletePlugin(schema: Schema) {
       const query = this.getFilter();
 
       if (!query.force) {
-        this.setQuery({
-          ...query,
-          status: { $eq: DeleteStatusEnum.ARCHIVE },
-        });
+        this.setQuery({ ...query, ...deleted });
       }
     },
   );

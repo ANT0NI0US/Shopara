@@ -50,7 +50,9 @@ Shopora is the backend for an e-commerce store, built with NestJS 12, MongoDB an
 ### Catalog (brands, categories, products)
 - Full CRUD for admins, plus public read endpoints.
 - Soft delete: `freeze` archives a document and `restore` brings it back. Archived documents disappear from public endpoints. `hard-delete` only works on archived documents and also removes their files from S3.
+- Every archive and restore is recorded: `deletedAt` and `deletedBy` on freeze, `restoredAt` and `restoredBy` on restore. Restoring clears `deletedAt` and `deletedBy`.
 - Admin views list active, archived or all documents.
+- An update with no fields and no file returns 400 before any database query.
 - Pagination and search on every list. The search matches the name and the slug, case-insensitive.
 - Slugs are generated from `name` on create and on every kind of update.
 - Brands have one image each. Hard-deleting a brand also removes it from every category.
@@ -181,7 +183,7 @@ The three resources share the same routes. Replace `:resource` with `brand`, `ca
 | POST | `/:resource` 👑 | Create (multipart/form-data) |
 | GET | `/:resource` | Public list: `?page=&limit=&search=` |
 | GET | `/:resource/:id` | Public details |
-| GET | `/:resource/admin` 👑 | Admin list: adds `?status=` (`0` archived, `1` active, empty for both) |
+| GET | `/:resource/admin` 👑 | Admin list: adds `?deleted=` (`true` archived, `false` active, empty for both) |
 | GET | `/:resource/admin/:id` 👑 | Admin details, archived documents included |
 | PATCH | `/:resource/:id` 👑 | Update |
 | PATCH | `/:resource/:id/freeze` 👑 | Archive |
@@ -232,7 +234,7 @@ Pagination: `page` starts at 1, and `limit` is between 5 and 100 (10 by default)
 | Method | Route | |
 |---|---|---|
 | POST | `/` | Create (multipart/form-data, `attachment` image required) |
-| GET | `/admin` | List: `?page=&limit=&search=&status=` |
+| GET | `/admin` | List: `?page=&limit=&search=&deleted=` |
 | GET | `/admin/:couponId` | Details, archived coupons included |
 | PATCH | `/:couponId` | Update (image optional) |
 | PATCH | `/:couponId/freeze` | Archive |
@@ -255,16 +257,17 @@ Pagination: `page` starts at 1, and `limit` is between 5 and 100 (10 by default)
 ### Soft delete and slugs as Mongoose plugins
 Every catalog model registers two plugins from `src/common/plugins`:
 
-- `softDeletePlugin` adds `status: { $ne: ARCHIVE }` to every read and update, so archived documents stay hidden.
+- `softDeletePlugin` adds `deletedAt`, `deletedBy`, `restoredAt` and `restoredBy` to the schema. A document is archived when `deletedAt` is set, so the plugin adds `deletedAt: null` to every read and update and archived documents stay hidden.
   - A filter with `paranoid: false` skips this, which the admin endpoints use.
-  - `freeze` only matches active documents, and `restore` only matches archived ones.
+  - An update that sets `deletedAt` (freeze) only matches active documents, and one that sets `restoredAt` (restore) only matches archived ones.
   - Deletes only match archived documents, unless the filter has `force: true`.
 - `slugPlugin` builds `slug` from `name`, on create and on every update, aggregation pipeline updates included. It runs in `pre("validate")` because `slug` is required and Mongoose validates before `pre("save")` runs.
 
 ### Shared building blocks
 - `DatabaseRepository<T>` (`src/common/repository/base.repository.ts`) is the base class for every repository: create, find, update, delete and paginate.
 - `PaginationQueryDto` and `AdminPaginationQueryDto` are the query DTOs that every list endpoint extends.
-- `searchFilter()` and `adminStatusFilter()` (`src/common/utils/query.ts`) build the search and status filters.
+- `searchFilter()` and `adminDeletedFilter()` (`src/common/utils/query.ts`) build the search and archived filters.
+- `hasUpdateData()` (`src/common/utils/update.ts`) rejects empty updates early.
 - Validation decorators (`src/common/validation.ts`) such as `IsIdField`, `IsIdArrayField`, `IsPage`, `IsLimit`, `ToUniqueArray` and `ToBoolean`, plus `IsGTE` for comparing two fields.
 - `CloudService` handles S3 uploads, presigned URLs and folder deletes.
 - `CacheService` wraps Redis.

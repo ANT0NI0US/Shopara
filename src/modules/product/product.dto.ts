@@ -67,7 +67,9 @@ export class CreateProductDto implements Partial<IProduct> {
   brandId: string;
 }
 
-export class UpdateProductDto extends PartialType(CreateProductDto) {
+export class UpdateProductDto extends PartialType(CreateProductDto, {
+  skipNullProperties: false,
+}) {
   @IsIdArrayField("user")
   notifyUsers?: string[] | undefined;
 

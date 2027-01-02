@@ -27,5 +27,6 @@
   "IsGTEWith": "يجب أن يكون {property} أكبر من أو يساوي {constraint1}",
   "isBoolean": "يجب أن تكون قيمة {property} true أو false",
   "futureDate": "يجب أن يكون {property} تاريخًا في المستقبل",
-  "IsAfter": "يجب أن يكون {property} بعد {constraint1}"
+  "IsAfter": "يجب أن يكون {property} بعد {constraint1}",
+  "emptyUpdate": "أرسل حقلًا واحدًا على الأقل لتحديثه"
 }

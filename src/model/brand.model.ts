@@ -1,6 +1,5 @@
 import { MongooseModule, Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import mongoose, { HydratedDocument, Types } from "mongoose";
-import { DeleteStatusEnum } from "../common/enum/status.enum.js";
 import { IBrand } from "../common/interface/brand.interface.js";
 import { IUser } from "../common/interface/user.interface.js";
 import { slugPlugin } from "../common/plugins/slug.plugin.js";
@@ -43,13 +42,6 @@ export class Brand implements IBrand {
 
   @Prop({ type: mongoose.Schema.Types.ObjectId, ref: User.name })
   updatedBy?: Types.ObjectId | IUser | undefined;
-
-  @Prop({
-    type: Number,
-    enum: DeleteStatusEnum,
-    default: DeleteStatusEnum.ACTIVE,
-  })
-  status: DeleteStatusEnum;
 }
 
 const brandSchema = SchemaFactory.createForClass(Brand);

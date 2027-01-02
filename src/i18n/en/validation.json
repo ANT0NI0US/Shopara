@@ -27,5 +27,6 @@
   "IsGTEWith": "{property} must be greater than or equal to {constraint1}",
   "isBoolean": "{property} must be true or false",
   "futureDate": "{property} must be in the future",
-  "IsAfter": "{property} must be after {constraint1}"
+  "IsAfter": "{property} must be after {constraint1}",
+  "emptyUpdate": "Send at least one field to update"
 }

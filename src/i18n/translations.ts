@@ -1,3 +1,4 @@
+import type app from "./en/app.json";
 import type auth from "./en/auth.json";
 import type brand from "./en/brand.json";
 import type cart from "./en/cart.json";
@@ -10,6 +11,7 @@ import type user from "./en/user.json";
 import type validation from "./en/validation.json";
 
 export interface Translations {
+  app: typeof app;
   auth: typeof auth;
   brand: typeof brand;
   cart: typeof cart;

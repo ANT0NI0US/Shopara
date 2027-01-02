@@ -4,30 +4,40 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { I18nService } from "@nestjs/i18n";
 import { QueryFilter } from "mongoose";
 import { CouponTypeEnum } from "../../common/enum/coupon.enum.js";
-import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
 import { ICoupon } from "../../common/interface/coupon.interface.js";
 import { IPaginate } from "../../common/interface/paginate.interface.js";
 import { CloudService } from "../../common/module/cloud/cloud.service.js";
 import { CouponRepository } from "../../common/repository/coupon.repository.js";
 import { FileType } from "../../common/types/multer.types.js";
-import { adminStatusFilter, searchFilter } from "../../common/utils/query.js";
+import { adminDeletedFilter, searchFilter } from "../../common/utils/query.js";
+import { hasUpdateData } from "../../common/utils/update.js";
+import { Env } from "../../config/env.validation.js";
 import { HCoupon } from "../../model/coupon.model.js";
 import { HUser } from "../../model/user.model.js";
 import * as dto from "./coupon.dto.js";
 
-const CouponFolderName = "Coupons";
-const MaxPercentDiscount = 100;
-
 @Injectable()
 export class CouponService {
+  private readonly _MAX_PERCENT_DISCOUNT!: number;
   constructor(
     private readonly _couponRepository: CouponRepository,
     private readonly _cloudService: CloudService,
+    private readonly _configService: ConfigService<Env, true>,
     private readonly _i18n: I18nService,
-  ) {}
+  ) {
+    this._MAX_PERCENT_DISCOUNT = this._configService.get(
+      "MAX_PERCENT_DISCOUNT",
+      {
+        infer: true,
+      },
+    );
+  }
+
+  private _CouponFolderName: string = "Coupons";
 
   private async _paginateCoupons({
     filter,
@@ -76,10 +86,13 @@ export class CouponService {
     type: CouponTypeEnum;
     discount: number;
   }) {
-    if (type == CouponTypeEnum.PERCENT && discount > MaxPercentDiscount) {
+    if (
+      type == CouponTypeEnum.PERCENT &&
+      discount > this._MAX_PERCENT_DISCOUNT
+    ) {
       throw new BadRequestException(
         this._i18n.t("coupon.errors.percentMax", {
-          args: { max: MaxPercentDiscount },
+          args: { max: this._MAX_PERCENT_DISCOUNT },
         }),
       );
     }
@@ -129,7 +142,7 @@ export class CouponService {
     await this._checkDuplicatedName({ name });
 
     const image = await this._cloudService.uploadAssetWithSize({
-      path: CouponFolderName,
+      path: this._CouponFolderName,
       file,
     });
 
@@ -177,6 +190,10 @@ export class CouponService {
       maxGlobalUses,
       maxUsesPerUser,
     } = body;
+
+    if (!hasUpdateData(body, !!file)) {
+      throw new BadRequestException(this._i18n.t("validation.emptyUpdate"));
+    }
 
     const existingCoupon = await this._couponRepository.findOne({
       filter: { _id: couponId },
@@ -232,7 +249,7 @@ export class CouponService {
       oldImage = existingCoupon.image;
 
       image = await this._cloudService.uploadAssetWithSize({
-        path: CouponFolderName,
+        path: this._CouponFolderName,
         file,
       });
     }
@@ -285,7 +302,7 @@ export class CouponService {
     query: dto.AdminFindAllCouponQueryDto;
   }): Promise<IPaginate<ICoupon>> {
     return this._paginateCoupons({
-      filter: adminStatusFilter(query.status),
+      filter: adminDeletedFilter(query.deleted),
       query,
     });
   }
@@ -301,7 +318,7 @@ export class CouponService {
   async freeze({ params, user }: { params: dto.CouponIdDto; user: HUser }) {
     const coupon = await this._couponRepository.findOneAndUpdate({
       filter: { _id: params.couponId },
-      update: { status: DeleteStatusEnum.ARCHIVE, updatedBy: user._id },
+      update: { deletedAt: new Date(), deletedBy: user._id },
     });
 
     if (!coupon) {
@@ -319,10 +336,13 @@ export class CouponService {
     const coupon = await this._couponRepository.findOneAndUpdate({
       filter: {
         _id: params.couponId,
-        status: DeleteStatusEnum.ARCHIVE,
         paranoid: false,
       },
-      update: { status: DeleteStatusEnum.ACTIVE, updatedBy: user._id },
+      update: {
+        restoredAt: new Date(),
+        restoredBy: user._id,
+        $unset: { deletedAt: 1, deletedBy: 1 },
+      },
     });
 
     if (!coupon) {
@@ -334,7 +354,7 @@ export class CouponService {
 
   async hardDelete({ params }: { params: dto.CouponIdDto }) {
     const coupon = await this._couponRepository.findOneAndDelete({
-      filter: { _id: params.couponId, status: DeleteStatusEnum.ARCHIVE },
+      filter: { _id: params.couponId },
     });
 
     if (!coupon) {

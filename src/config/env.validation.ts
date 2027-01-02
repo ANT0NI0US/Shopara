@@ -81,6 +81,9 @@ export const envSchema = z.object({
 
   // Notifications
   FIREBASE_SERVICE_ACCOUNT: requiredString,
+
+  MAX_PRODUCT_GALLERY_IMAGES: positiveInt(5),
+  MAX_PERCENT_DISCOUNT: positiveInt(100),
 });
 
 export type Env = z.infer<typeof envSchema>;

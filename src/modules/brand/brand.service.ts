@@ -6,8 +6,8 @@ import {
 } from "@nestjs/common";
 import { I18nService } from "@nestjs/i18n";
 import { QueryFilter } from "mongoose";
-import { DeleteStatusEnum } from "../../common/enum/status.enum.js";
-import { adminStatusFilter, searchFilter } from "../../common/utils/query.js";
+import { adminDeletedFilter, searchFilter } from "../../common/utils/query.js";
+import { hasUpdateData } from "../../common/utils/update.js";
 import { IBrand } from "../../common/interface/brand.interface.js";
 import { IPaginate } from "../../common/interface/paginate.interface.js";
 import { CloudService } from "../../common/module/cloud/cloud.service.js";
@@ -18,8 +18,6 @@ import { HBrand } from "../../model/brand.model.js";
 import { HUser } from "../../model/user.model.js";
 import * as dto from "./brand.dto.js";
 
-const BrandFolderName = "Brands";
-
 @Injectable()
 export class BrandService {
   constructor(
@@ -28,6 +26,8 @@ export class BrandService {
     private readonly _cloudService: CloudService,
     private readonly _i18n: I18nService,
   ) {}
+
+  private _BrandFolderName: string = "Brands";
 
   private async _paginateBrands({
     filter,
@@ -93,16 +93,24 @@ export class BrandService {
       throw new ConflictException(this._i18n.t("brand.errors.duplicated"));
     }
 
-    const doc = await this._brandRepository.createOne({
-      data: {
-        name,
-        createdBy: user._id,
-        image: await this._cloudService.uploadAssetWithSize({
-          path: BrandFolderName,
-          file,
-        }),
-      },
+    const image = await this._cloudService.uploadAssetWithSize({
+      path: this._BrandFolderName,
+      file,
     });
+
+    let doc: HBrand | undefined | null;
+    try {
+      doc = await this._brandRepository.createOne({
+        data: {
+          name,
+          createdBy: user._id,
+          image,
+        },
+      });
+    } catch (error) {
+      await this._cloudService.deleteAsset({ Key: image });
+      throw error;
+    }
 
     return doc.toJSON();
   }
@@ -120,6 +128,10 @@ export class BrandService {
   }) {
     const { brandId } = params;
     const { name } = body;
+
+    if (!hasUpdateData(body, !!file)) {
+      throw new BadRequestException(this._i18n.t("validation.emptyUpdate"));
+    }
 
     const existingBrand = await this._brandRepository.findOne({
       filter: {
@@ -148,7 +160,7 @@ export class BrandService {
       oldImage = existingBrand.image;
 
       image = await this._cloudService.uploadAssetWithSize({
-        path: BrandFolderName,
+        path: this._BrandFolderName,
         file,
       });
     }
@@ -195,7 +207,7 @@ export class BrandService {
     query: dto.AdminFindAllBrandQueryDto;
   }): Promise<IPaginate<IBrand>> {
     return this._paginateBrands({
-      filter: adminStatusFilter(query.status),
+      filter: adminDeletedFilter(query.deleted),
       query,
     });
   }
@@ -220,7 +232,7 @@ export class BrandService {
 
     const brand = await this._brandRepository.findOneAndUpdate({
       filter: { _id: brandId },
-      update: { status: DeleteStatusEnum.ARCHIVE, updatedBy: user._id },
+      update: { deletedAt: new Date(), deletedBy: user._id },
     });
 
     if (!brand) {
@@ -240,10 +252,13 @@ export class BrandService {
     const brand = await this._brandRepository.findOneAndUpdate({
       filter: {
         _id: brandId,
-        status: DeleteStatusEnum.ARCHIVE,
         paranoid: false,
       },
-      update: { status: DeleteStatusEnum.ACTIVE, updatedBy: user._id },
+      update: {
+        restoredAt: new Date(),
+        restoredBy: user._id,
+        $unset: { deletedAt: 1, deletedBy: 1 },
+      },
     });
 
     if (!brand) {
@@ -257,7 +272,7 @@ export class BrandService {
     const { brandId } = params;
 
     const brand = await this._brandRepository.findOneAndDelete({
-      filter: { _id: brandId, status: DeleteStatusEnum.ARCHIVE },
+      filter: { _id: brandId },
     });
 
     if (!brand) {

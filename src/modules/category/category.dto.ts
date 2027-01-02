@@ -21,7 +21,9 @@ export class CreateCategoryDto implements Partial<ICategory> {
   brandsId?: string[];
 }
 
-export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {
+export class UpdateCategoryDto extends PartialType(CreateCategoryDto, {
+  skipNullProperties: false,
+}) {
   @IsIdArrayField("brand")
   removeBrandsId?: string[];
 }

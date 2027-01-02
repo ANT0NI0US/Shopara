@@ -1,5 +1,3 @@
-import { DeleteStatusEnum } from "../enum/status.enum.js";
-
 export const searchFilter = (search: string | undefined, fields: string[]) => {
   if (!search?.trim()) return {};
 
@@ -11,15 +9,9 @@ export const searchFilter = (search: string | undefined, fields: string[]) => {
   return { $or: fields.map((field) => ({ [field]: regex })) };
 };
 
-export const adminStatusFilter = (status?: DeleteStatusEnum) => {
-  switch (status) {
-    case DeleteStatusEnum.ARCHIVE:
-      return { paranoid: false, status: DeleteStatusEnum.ARCHIVE };
+export const adminDeletedFilter = (deleted?: boolean) => {
+  if (deleted === true) return { paranoid: false, deletedAt: { $ne: null } };
+  if (deleted === false) return { deletedAt: null };
 
-    case DeleteStatusEnum.ACTIVE:
-      return { status: DeleteStatusEnum.ACTIVE };
-
-    default:
-      return { paranoid: false };
-  }
+  return { paranoid: false };
 };

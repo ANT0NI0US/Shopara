@@ -7,7 +7,6 @@ import {
 } from "@nestjs/mongoose";
 import mongoose, { HydratedDocument, Types } from "mongoose";
 import { CouponTypeEnum } from "../common/enum/coupon.enum.js";
-import { DeleteStatusEnum } from "../common/enum/status.enum.js";
 import {
   ICoupon,
   type ICouponUsage,
@@ -88,13 +87,6 @@ export class Coupon implements ICoupon {
 
   @Prop({ type: mongoose.Schema.Types.ObjectId, ref: User.name })
   updatedBy?: Types.ObjectId | IUser | undefined;
-
-  @Prop({
-    type: Number,
-    enum: DeleteStatusEnum,
-    default: DeleteStatusEnum.ACTIVE,
-  })
-  status: DeleteStatusEnum;
 }
 
 const couponSchema = SchemaFactory.createForClass(Coupon);
